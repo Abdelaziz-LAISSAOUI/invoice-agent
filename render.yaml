@@ -1,0 +1,34 @@
+# Render Blueprint: one free web service (API + UI) and one free PostgreSQL.
+# Secrets are asked for in the Render dashboard on first creation (sync: false).
+services:
+  - type: web
+    runtime: docker
+    name: invoice-agent
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./deploy/render/Dockerfile
+    dockerContext: .
+    healthCheckPath: /_stcore/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: invoice-agent-db
+          property: connectionString
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ACCESS_TOKEN  # the access code you give to recruiters
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: UPLOADS_PER_DAY
+        value: "60"
+      - key: UPLOADS_PER_MINUTE_PER_CLIENT
+        value: "5"
+
+databases:
+  - name: invoice-agent-db
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "17"
+    databaseName: invoice
+    user: invoice

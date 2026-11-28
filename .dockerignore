@@ -6,7 +6,6 @@
 .mypy_cache
 .ruff_cache
 .pytest_cache
-data/synthetic/invoices/
 evals/
 tests/
 docs/

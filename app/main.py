@@ -2,6 +2,7 @@
 
 from fastapi import FastAPI
 
+from app.api.invoices import reference_router
 from app.api.invoices import router as invoices_router
 from app.api.routes import router
 from app.core.config import get_settings
@@ -17,3 +18,4 @@ app = FastAPI(
 )
 app.include_router(router)
 app.include_router(invoices_router)
+app.include_router(reference_router)

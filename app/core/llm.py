@@ -128,6 +128,8 @@ class GeminiClient:
         model: str,
         thinking_level: str = "minimal",
         timeout_seconds: float = 60,
+        retry_attempts: int = 3,
+        retry_max_delay_seconds: float = 10,
         cache_dir: str | Path | None = None,
         replay_only: bool = False,
     ) -> None:
@@ -145,7 +147,10 @@ class GeminiClient:
                     timeout=int(timeout_seconds * 1000),
                     # The SDK retries 408, 429 and 5xx with exponential backoff and jitter.
                     retry_options=types.HttpRetryOptions(
-                        attempts=5, initial_delay=2.0, max_delay=60.0, exp_base=2.0
+                        attempts=retry_attempts,
+                        initial_delay=2.0,
+                        max_delay=retry_max_delay_seconds,
+                        exp_base=2.0,
                     ),
                 ),
             )
@@ -393,6 +398,8 @@ def make_llm_client() -> LLMClient:
         model=settings.gemini_model,
         thinking_level=settings.gemini_thinking_level,
         timeout_seconds=settings.llm_timeout_seconds,
+        retry_attempts=settings.llm_retry_attempts,
+        retry_max_delay_seconds=settings.llm_retry_max_delay_seconds,
         cache_dir=settings.llm_cache_dir or None,
         replay_only=settings.llm_replay_only,
     )

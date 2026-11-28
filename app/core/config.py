@@ -3,7 +3,7 @@
 from decimal import Decimal
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     # "minimal" by default (CLAUDE.md section 3). Raise only if the evaluation shows a gain.
     gemini_thinking_level: str = "minimal"
     llm_timeout_seconds: float = 60
+    # SDK retries on 408/429/5xx. Short in the web app (a visitor is waiting); the
+    # evaluation runner uses longer backoff.
+    llm_retry_attempts: int = 3
+    llm_retry_max_delay_seconds: float = 10
     # Disk cache of model responses, for development and evaluation. Empty = no cache.
     llm_cache_dir: str = ".cache/llm"
     # Replay only: never call the API; a cache miss is an error. Used by CI and tests.
@@ -32,7 +36,27 @@ class Settings(BaseSettings):
     # Uploads (CLAUDE.md section 12).
     max_upload_bytes: int = 10 * 1024 * 1024
 
+    # Demo protection. When set, every /invoices route needs the header X-Access-Token.
+    access_token: SecretStr | None = None
+    # Abuse and cost limits: uploads per client per minute, and uploads per day in total
+    # (the free Gemini tier allows 500 requests a day; one upload uses 1 to 4).
+    uploads_per_minute_per_client: int = 5
+    uploads_per_day: int = 60
+
     database_url: str = "postgresql+psycopg://invoice:invoice@localhost:5432/invoice"
+
+    @field_validator("database_url")
+    @classmethod
+    def _driver(cls, value: str) -> str:
+        return normalise_database_url(value)
+
+
+def normalise_database_url(url: str) -> str:
+    """Hosting platforms give "postgres://" or "postgresql://"; SQLAlchemy needs the driver."""
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix) :]
+    return url
 
 
 @lru_cache

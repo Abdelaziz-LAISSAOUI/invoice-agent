@@ -56,5 +56,5 @@ addopts = "-ra"
 
 [[tool.mypy.overrides]]
 # Untyped third-party packages, used only by the generator and tests.
-module = ["facturx", "reportlab.*", "stdnum.*", "pypdfium2", "pypdfium2.*"]
+module = ["facturx", "reportlab.*", "stdnum.*", "pypdfium2", "pypdfium2.*", "pandas", "pandas.*"]
 ignore_missing_imports = true

@@ -36,7 +36,11 @@ def review_reasons(r: RoutingInput) -> list[tuple[ReviewReason, str]]:
         reasons.append((reason, detail))
 
     if r.invoice is None:
-        add(ReviewReason.EXTRACTION_FAILED, "; ".join(r.extraction.errors) or "no data")
+        # Raw errors stay in the stored extraction_errors and the logs.
+        add(
+            ReviewReason.EXTRACTION_FAILED,
+            f"the document could not be read automatically ({r.extraction.attempts} attempts)",
+        )
         return reasons
     if r.extraction.attempts > 1:
         add(ReviewReason.EXTRACTION_RETRY, f"extraction needed {r.extraction.attempts} attempts")

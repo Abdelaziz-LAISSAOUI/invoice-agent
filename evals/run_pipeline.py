@@ -109,6 +109,8 @@ def run(replay: bool, pause: float) -> dict[str, Any]:
         model=env.gemini_model,
         thinking_level=env.gemini_thinking_level,
         timeout_seconds=env.llm_timeout_seconds,
+        retry_attempts=5,  # patient backoff: nobody is waiting on an evaluation
+        retry_max_delay_seconds=60,
         cache_dir=RECORDINGS,
         replay_only=replay,
     )

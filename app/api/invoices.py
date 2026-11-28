@@ -1,14 +1,18 @@
 """Invoice routes: upload, list, detail, review decision, original file."""
 
+import io
 from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 
+import pypdfium2 as pdfium
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.accounting.chart import load_chart
+from app.api.security import limit_uploads, require_token
 from app.core.config import Settings, get_settings
 from app.core.db import get_session
 from app.core.llm import LLMClient, make_llm_client
@@ -16,7 +20,8 @@ from app.ingestion.detect import UnsupportedFileError, mime_type_of
 from app.review.models import DocumentRow, InvoiceRow
 from app.review.service import ReviewError, apply_review, process_upload
 
-router = APIRouter(prefix="/invoices", tags=["invoices"])
+router = APIRouter(prefix="/invoices", tags=["invoices"], dependencies=[Depends(require_token)])
+reference_router = APIRouter(tags=["reference"], dependencies=[Depends(require_token)])
 
 SessionDep = Annotated[Session, Depends(get_session)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
@@ -117,7 +122,12 @@ def _get_row(session: Session, invoice_id: str) -> InvoiceRow:
     return row
 
 
-@router.post("", response_model=InvoiceDetail, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=InvoiceDetail,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(limit_uploads)],
+)
 async def upload_invoice(
     file: Annotated[UploadFile, File()],
     session: SessionDep,
@@ -174,3 +184,34 @@ def review_invoice(invoice_id: str, body: ReviewRequest, session: SessionDep) ->
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     session.refresh(row)
     return _detail(row)
+
+
+@router.get("/{invoice_id}/preview.png")
+def get_invoice_preview(invoice_id: str, session: SessionDep) -> Response:
+    """First page as PNG, so the UI can show any document the same way."""
+    row = _get_row(session, invoice_id)
+    document = session.get(DocumentRow, row.document_hash)
+    if document is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "file not found")
+    if document.mime_type != "application/pdf":
+        return Response(content=document.content, media_type=document.mime_type)
+    page = pdfium.PdfDocument(document.content)[0]
+    image = page.render(scale=1.5).to_pil()
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    return Response(content=buffer.getvalue(), media_type="image/png")
+
+
+class AccountOut(BaseModel):
+    account: str
+    label: str
+    hint: str
+
+
+@reference_router.get("/accounts", response_model=list[AccountOut])
+def list_accounts() -> list[AccountOut]:
+    """Accounts a reviewer may choose for an invoice line."""
+    return [
+        AccountOut(account=a.number, label=a.label, hint=a.usage_hint)
+        for a in load_chart().choosable()
+    ]

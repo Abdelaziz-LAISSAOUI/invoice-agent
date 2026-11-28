@@ -199,7 +199,11 @@ def apply_review(
             except (OutOfScopeError, UnbalancedEntryError) as exc:
                 raise ReviewError(f"cannot build an entry: {exc}") from exc
             proposal = proposal.model_copy(
-                update={"entry_lines": entry.lines, "vat_treatment": entry.treatment}
+                update={
+                    "entry_lines": entry.lines,
+                    "line_accounts": list(accounts),
+                    "vat_treatment": entry.treatment,
+                }
             )
         if not proposal.entry_lines:
             raise ReviewError("no entry to approve: give the accounts for each line")

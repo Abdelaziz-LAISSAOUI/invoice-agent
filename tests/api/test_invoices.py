@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.invoices import get_llm
+from app.api.security import SlidingWindowLimiter, upload_limiter
 from app.core.config import Settings, get_settings
 from app.core.db import get_session
 from app.core.llm import FakeLLMClient
@@ -28,6 +29,7 @@ def client(session_factory: sessionmaker[Session], fake: FakeLLMClient) -> Itera
         with session_factory() as s:
             yield s
 
+    upload_limiter.events.clear()
     app.dependency_overrides[get_session] = session_override
     app.dependency_overrides[get_llm] = lambda: fake
     app.dependency_overrides[get_settings] = lambda: Settings(
@@ -175,3 +177,64 @@ def test_wrong_type_is_refused_by_content(client: TestClient) -> None:
 
 def test_unknown_invoice_is_404(client: TestClient) -> None:
     assert client.get("/invoices/nope").status_code == 404
+
+
+def test_accounts_lists_only_choosable_accounts(client: TestClient) -> None:
+    accounts = {a["account"] for a in client.get("/accounts").json()}
+    assert "6064" in accounts and "2183" in accounts
+    assert "401" not in accounts and "44566" not in accounts
+
+
+def test_preview_is_an_image(client: TestClient, fake: FakeLLMClient) -> None:
+    script(fake, "INV-001.pdf")
+    body = upload(client, "INV-001.pdf")
+    response = client.get(f"/invoices/{body['id']}/preview.png")
+    assert response.headers["content-type"] == "image/png"
+    assert response.content.startswith(b"\x89PNG")
+
+
+def test_access_token_is_required_when_set(session_factory: sessionmaker[Session]) -> None:
+    def session_override() -> Iterator[Session]:
+        with session_factory() as s:
+            yield s
+
+    app.dependency_overrides[get_session] = session_override
+    app.dependency_overrides[get_settings] = lambda: Settings(_env_file=None, access_token="s3cret")
+    try:
+        client = TestClient(app)
+        assert client.get("/invoices").status_code == 401
+        assert client.get("/invoices", headers={"X-Access-Token": "wrong"}).status_code == 401
+        assert client.get("/invoices", headers={"X-Access-Token": "s3cret"}).status_code == 200
+        assert client.get("/health").status_code in (200, 503)  # health stays open
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_daily_upload_cap(session_factory: sessionmaker[Session], fake: FakeLLMClient) -> None:
+    def session_override() -> Iterator[Session]:
+        with session_factory() as s:
+            yield s
+
+    upload_limiter.events.clear()
+    app.dependency_overrides[get_session] = session_override
+    app.dependency_overrides[get_llm] = lambda: fake
+    app.dependency_overrides[get_settings] = lambda: Settings(_env_file=None, uploads_per_day=1)
+    try:
+        client = TestClient(app)
+        script(fake, "INV-001.pdf")
+        upload(client, "INV-001.pdf")
+        response = client.post(
+            "/invoices", files={"file": ("x.pdf", invoice_file("INV-001.pdf"), "application/pdf")}
+        )
+        assert response.status_code == 429
+        assert "daily" in response.json()["detail"]
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_sliding_window_limiter() -> None:
+    limiter = SlidingWindowLimiter(window=60)
+    assert all(limiter.allow("a", 2, now=t) for t in (0, 1))
+    assert not limiter.allow("a", 2, now=2)
+    assert limiter.allow("b", 2, now=2)  # other clients are not affected
+    assert limiter.allow("a", 2, now=61)  # the first event left the window

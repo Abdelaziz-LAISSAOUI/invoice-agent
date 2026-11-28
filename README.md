@@ -2,7 +2,7 @@
 
 > **Demo project. Not tax or accounting advice.** Uses synthetic data only.
 
-Reads French supplier invoices, validates them with deterministic checks, proposes a PCG journal entry, and sends doubtful cases to a human. Work in progress: milestones 0 and 1 are done; milestone 2a (extraction, entry builder, agent, API) is built and tested; 2b (UI, deployment) is next.
+Reads French supplier invoices, validates them with deterministic checks, proposes a PCG journal entry, and sends doubtful cases to a human. Work in progress: milestones 0 to 2 are built (Factur-X, text PDF and scan extraction, checks, entry builder, agent, API, UI). Deployment: see `docs/deploy.md`.
 
 ## Run locally
 
@@ -15,12 +15,14 @@ docker compose up --build
 - API docs: http://localhost:8000/docs
 - UI: http://localhost:8501
 
+Set `ACCESS_TOKEN` in `.env` to require an access code (the UI asks for it; API clients send `X-Access-Token`).
+
 ## Develop
 
 ```bash
 uv sync --all-groups
 uv run ruff check . && uv run ruff format --check .
-uv run mypy app tests data evals
+uv run mypy app tests data evals ui
 uv run pytest
 ```
 

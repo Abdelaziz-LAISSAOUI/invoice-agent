@@ -233,7 +233,10 @@ def build_graph(deps: AgentDeps) -> Any:
         if state.get("choice_error"):
             out_of_scope.append(f"no valid account choice: {state['choice_error']}")
         if state.get("model_error") and choice is None:
-            out_of_scope.append(f"model unavailable: {state['model_error']}")
+            # The raw error is in the logs; the reviewer gets a plain message.
+            out_of_scope.append(
+                "model unavailable (API quota or service error): choose the accounts by hand"
+            )
         reasons = review_reasons(
             RoutingInput(
                 extraction=state["extraction"],
@@ -250,6 +253,7 @@ def build_graph(deps: AgentDeps) -> Any:
         )
         proposal = Proposal(
             entry_lines=entry.lines if entry else [],
+            line_accounts=accounts,
             vat_treatment=treatment or VatTreatment.UNSUPPORTED,
             justification=choice.justification if choice else "",
             citations=[],

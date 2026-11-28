@@ -105,3 +105,15 @@ Models use generic `JSON` and `Numeric` types so tests run on in-memory SQLite w
 
 ## M2-13. Demo supplier history is seeded
 Six of the eight domestic suppliers get three past approvals each (`app/review/seed.py`), so the demo shows both auto-approval and review. The bookshop and the press publisher stay "new". Demo data only.
+
+## M2-14. Demo protection: access token, per-client rate limit, daily cap
+The demo is for recruiters, not the public. Every `/invoices` and `/accounts` route needs `X-Access-Token` when `ACCESS_TOKEN` is set (constant-time comparison). Uploads are limited per client per minute (in memory, one instance) and per day in total (counted in the database), which also keeps usage under the free Gemini quota. The UI holds no secret: the visitor types the code and the UI forwards it.
+
+## M2-15. Streamlit UI only talks to the API
+Pages: try a sample or upload, invoice list / review queue, invoice detail (page preview rendered by the API, review reasons, proposed entry with totals, checks, extracted data, tool calls, audit log, review form), about. The review form lets the reviewer change the account of each line; the API rebuilds the amounts. The full flow was checked with Streamlit's AppTest against a running API; CI runs a smoke test of the access gate.
+
+## M2-16. One container on Render's free plan
+Render free web services cannot receive private-network traffic, so the UI could not call a separate API service privately. `deploy/render/Dockerfile` runs uvicorn on 127.0.0.1:8000 and Streamlit on `$PORT`. The Compose setup keeps two services for local development.
+
+## M2-17. Shorter retries in the web app
+SDK retries are configurable: 3 attempts, 10 s max delay in the app (a visitor is waiting), 5 attempts, 60 s in the evaluation runner. When the model is unavailable the invoice goes to review with a plain message; the raw error is kept in the logs and the stored extraction errors.

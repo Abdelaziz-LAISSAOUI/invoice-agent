@@ -57,6 +57,8 @@ class Proposal(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     entry_lines: list[EntryLine] = Field(default_factory=list)
+    # Account chosen for each invoice line, in line order (the entry groups them).
+    line_accounts: list[str] = Field(default_factory=list)
     vat_treatment: VatTreatment = VatTreatment.UNSUPPORTED
     justification: str = ""
     citations: list[Citation] = Field(default_factory=list)
