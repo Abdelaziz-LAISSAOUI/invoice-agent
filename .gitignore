@@ -1,0 +1,10 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+# Never commit real invoices; only generated synthetic data goes in data/synthetic.
+*.pdf
+!data/synthetic/**/*.pdf

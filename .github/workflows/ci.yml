@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          version: "0.12.18"
+          python-version: "3.12"
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy app tests
+      # No real LLM calls in CI: no GEMINI_API_KEY is provided here.
+      - run: uv run pytest
+
+  compose:
+    runs-on: ubuntu-latest
+    needs: checks
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start stack
+        run: docker compose up --build --detach --wait --wait-timeout 180
+      - name: API health
+        run: curl --fail --silent http://localhost:8000/health
+      - name: UI responds
+        run: curl --fail --silent --output /dev/null http://localhost:8501
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs
+      - run: docker compose down --volumes
+        if: always()
