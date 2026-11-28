@@ -14,12 +14,19 @@ jobs:
         with:
           version: "0.12.18"
           python-version: "3.12"
-      - run: uv sync --frozen
+      - run: uv sync --frozen --group dev
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run mypy app tests
+      - run: uv run mypy app tests data
       # No real LLM calls in CI: no GEMINI_API_KEY is provided here.
       - run: uv run pytest
+      # The committed dataset must match what the generator produces (hashes excluded,
+      # since the factur-x library stamps a timestamp into each PDF).
+      - name: Dataset is up to date
+        run: |
+          cp data/synthetic/labels.jsonl /tmp/labels.before
+          uv run python -m data.synthetic.generate
+          diff <(jq -c 'del(.document_hash)' /tmp/labels.before) <(jq -c 'del(.document_hash)' data/synthetic/labels.jsonl)
 
   compose:
     runs-on: ubuntu-latest

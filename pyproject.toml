@@ -7,9 +7,11 @@ dependencies = [
     "alembic==1.20.1",
     "fastapi==0.165.0",
     "httpx==0.29.0",
+    "lxml==6.2.0",
     "psycopg[binary]==3.3.9",
     "pydantic==2.14.4",
     "pydantic-settings==2.16.3",
+    "pypdf==7.2.0",
     "sqlalchemy==2.1.9",
     "uvicorn[standard]==0.54.0",
 ]
@@ -19,8 +21,12 @@ package = false
 
 [dependency-groups]
 dev = [
+    "factur-x==7.10",
+    "lxml-stubs==0.5.1",
     "mypy==2.4.1",
     "pytest==9.2.0",
+    "python-stdnum==2.2",
+    "reportlab==5.1.2",
     "ruff==0.17.6",
 ]
 ui = [
@@ -43,3 +49,8 @@ exclude = ["^migrations/"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
+
+[[tool.mypy.overrides]]
+# Untyped third-party packages, used only by the generator and tests.
+module = ["facturx", "reportlab.*", "stdnum.*"]
+ignore_missing_imports = true

@@ -1,0 +1,10 @@
+{
+  "seed": 20261128,
+  "reference_date": "2026-11-01",
+  "client": {
+    "name": "Atelier Boréal SAS",
+    "siren": "718655137",
+    "vat_number": "FR64718655137"
+  },
+  "count": 30
+}

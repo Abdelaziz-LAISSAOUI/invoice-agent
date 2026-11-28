@@ -25,3 +25,33 @@ Pydantic hides `SecretStr` values in `repr()` and logs, so printing the settings
 
 ## M0-8. CI starts the real Compose stack
 The milestone-0 "done" condition is that `docker compose up` works. CI checks it directly with `docker compose up --wait`, then curls the API and the UI. No API key is given to CI.
+
+## M1-1. Checks are pure functions that return only problems
+Each check takes `(invoice, context)` and returns a list of `CheckResult`. An empty list means "passed". `info` results only explain a skip (for example a missing total, which MANDATORY already reports). Everything the checks need from outside (today's date, the client company, invoices seen before) comes in through `CheckContext`, so the tests need no database and no clock.
+
+## M1-2. Money rejects `float`
+`Decimal(0.1)` keeps the binary error of the float. The schemas refuse floats outright; values arrive as strings (JSON, XML) or `Decimal`.
+
+## M1-3. Severity choices
+Blocking: TOTALS, VAT_CALC, SIREN, VAT_NUMBER, DUPLICATE, missing mandatory fields, future issue date, wrong buyer. Warning: unusual VAT rate (section 8), due date before issue date (probably a typo, not a fraud signal), missing buyer SIREN (its obligation date depends on the supplier's size), buyer that cannot be identified. Both severities send the invoice to review in milestone 2; the difference is how the reviewer is told.
+
+## M1-4. VAT_CALC compares the sum of per-rate VAT to the total
+The `Invoice` model in section 6 has no per-rate VAT breakdown. So the check computes VAT per rate (base x rate, rounded half up to the cent, per rate and not per line, as EN 16931 rule BR-CO-17 does), sums it, and compares to `total_vat` with the 0.02 tolerance. Limitation: two errors that cancel out across rates are not detected. Adding a breakdown to the model would fix this; not done to keep the section 6 schema.
+
+## M1-5. BUYER matches on SIREN, then VAT number, never on name
+Names vary ("SAS X", "X SAS", accents). Matching names would give false alarms or, worse, false matches. No identifier at all gives a warning.
+
+## M1-6. Own SIREN/SIRET/VAT code, python-stdnum as a test oracle
+The algorithms are ten lines each and the developer must be able to explain them. `python-stdnum` (dev only) is an independent implementation, so the tests compare both on thousands of random numbers.
+
+## M1-7. Factur-X reader uses `pypdf` + `lxml` only, and rejects what it cannot model
+It reads the `factur-x.xml` attachment, checks the profile ID (BT-24), and accepts BASIC and EN 16931. It rejects with a clear message: other profiles, document types other than 380 (credit notes are out of scope), document-level allowances/charges, and prices with a `BasisQuantity`. Each of these would make the `Invoice` fields wrong if ignored. The XML parser disables entities and network access (invoices are untrusted).
+
+## M1-8. Generator dependencies: `reportlab` and `factur-x` (dev group only)
+`reportlab` draws the visible page (pypdf cannot lay out text). The Akretion `factur-x` library embeds the XML with the right PDF attachment metadata and checks every generated XML against the official XSD, which catches element-order mistakes in our XML. Neither is installed in the Docker image. Generated files are not strict PDF/A-3 (fonts are not embedded).
+
+## M1-9. Labels come from the generator's intent
+Each error scenario states the issues it must cause. The test then runs the real checks and compares. If labels were produced by running the checks, the test would always pass. Labels are still machine-made and marked `"label_status": "generated, not human-reviewed"`.
+
+## M1-10. Dataset is regenerated, not byte-reproducible
+The seed fixes the content, but `factur-x` writes a timestamp into each PDF, so file hashes change on every run. Labels store the hash of the file written next to them, so they stay consistent. CI regenerates and compares labels without hashes.
