@@ -40,7 +40,14 @@ services:
       context: .
       args:
         UV_GROUPS: "--group ui"
-    command: ["streamlit", "run", "ui/streamlit_app.py", "--server.address=0.0.0.0", "--server.port=8501"]
+    command:
+      - streamlit
+      - run
+      - ui/streamlit_app.py
+      - --server.address=0.0.0.0
+      - --server.port=8501
+      - --server.headless=true
+      - --browser.gatherUsageStats=false
     environment:
       API_URL: http://api:8000
     ports:
@@ -48,6 +55,14 @@ services:
     depends_on:
       api:
         condition: service_healthy
+    # Without a healthcheck, `docker compose up --wait` only waits for the container to
+    # run, not for Streamlit to listen.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
 
 volumes:
   pgdata:

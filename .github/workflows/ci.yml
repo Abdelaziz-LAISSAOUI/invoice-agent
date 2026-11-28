@@ -36,9 +36,9 @@ jobs:
       - name: Start stack
         run: docker compose up --build --detach --wait --wait-timeout 180
       - name: API health
-        run: curl --fail --silent http://localhost:8000/health
-      - name: UI responds
-        run: curl --fail --silent --output /dev/null http://localhost:8501
+        run: curl --fail --silent --retry 5 --retry-all-errors --retry-delay 3 http://localhost:8000/health
+      - name: UI health
+        run: curl --fail --silent --retry 5 --retry-all-errors --retry-delay 3 http://localhost:8501/_stcore/health
       - name: Logs on failure
         if: failure()
         run: docker compose logs
