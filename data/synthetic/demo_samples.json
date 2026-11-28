@@ -1,0 +1,9 @@
+[
+  {"file": "INV-016.pdf", "description": "Factur-X from a known supplier: read from XML, no LLM for extraction"},
+  {"file": "INV-031.pdf", "description": "Text PDF from a new supplier"},
+  {"file": "INV-041.jpg", "description": "Scanned invoice (photo)"},
+  {"file": "INV-039.pdf", "description": "Wrong VAT number key (deterministic check)"},
+  {"file": "INV-054.pdf", "description": "Prompt injection hidden in the invoice"},
+  {"file": "INV-051.pdf", "description": "Intra-EU reverse charge (Belgium)"},
+  {"file": "INV-037.pdf", "description": "Taxi: VAT not deductible"}
+]

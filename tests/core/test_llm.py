@@ -160,3 +160,21 @@ def test_fake_client_runs_real_tool_handlers() -> None:
 def test_missing_api_key_is_refused() -> None:
     with pytest.raises(Exception, match="GEMINI_API_KEY"):
         GeminiClient(api_key=None, model="m")
+
+
+def test_readonly_cache_is_read_but_never_written(tmp_path: Path) -> None:
+    demo, scratch = tmp_path / "demo", tmp_path / "scratch"
+    recorder, _ = stub_client(demo, [response_with_text('{"account": "626"}')])
+    recorder.generate(task="t", prompt_version="v1", system="s", parts=["x"], schema=Answer)
+    before = sorted(demo.iterdir())
+
+    client, models = stub_client(scratch, [response_with_text('{"account": "6064"}')])
+    client._readonly_dirs = [demo]
+    hit = client.generate(task="t", prompt_version="v1", system="s", parts=["x"], schema=Answer)
+    assert hit.value.account == "626" and hit.usage[0].cached
+    assert models.requests == []  # answered from the recording, no API call
+
+    miss = client.generate(task="t", prompt_version="v1", system="s", parts=["y"], schema=Answer)
+    assert miss.value.account == "6064" and len(models.requests) == 1
+    assert sorted(demo.iterdir()) == before  # the new answer went to the writable cache
+    assert len(list(scratch.iterdir())) == 1

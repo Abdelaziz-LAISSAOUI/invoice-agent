@@ -26,6 +26,8 @@ means one cold start instead of two.
   period). Re-create it from the dashboard, or upgrade, before sharing the link later.
 - **Limits** (`render.yaml`): 60 uploads per day in total, 5 per minute per visitor. The
   free Gemini tier allows 500 requests per day for the model; one upload uses 1 to 4.
+- **Samples use no quota** once recorded: run `uv run python -m evals.record_demo`
+  locally, commit `data/demo_cache`, and push. Uploads of other files still call Gemini.
 - **Gemini terms**: for a *public* demo to users in the EEA, Switzerland or the UK,
   Google's terms require the paid tier. This demo is private (access code), which is why
   the free key is used. If you open it to the public, enable billing first and set a

@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     llm_retry_max_delay_seconds: float = 10
     # Disk cache of model responses, for development and evaluation. Empty = no cache.
     llm_cache_dir: str = ".cache/llm"
+    # Committed model answers for the demo samples, read but never written: clicking a
+    # sample costs no API quota. Anything else (uploads, a changed prompt) calls the API.
+    llm_demo_cache_dir: str = "data/demo_cache"
     # Replay only: never call the API; a cache miss is an error. Used by CI and tests.
     llm_replay_only: bool = False
 

@@ -79,50 +79,13 @@ def access_gate() -> bool:
 
 @st.cache_data
 def samples() -> list[tuple[str, str]]:
-    """A few labelled synthetic invoices that show the interesting paths."""
-    labels = [json.loads(line) for line in (DATA / "labels.jsonl").read_text().splitlines()]
+    """A few synthetic invoices that show the interesting paths.
 
-    def first(description: str, predicate: Any) -> tuple[str, str] | None:
-        found = next((label["file"] for label in labels if predicate(label)), None)
-        return (found, description) if found else None
-
-    seeded = "Papeterie du Rhône SARL"
-    picks = [
-        first(
-            "Factur-X from a known supplier: read from XML, no LLM for extraction",
-            lambda lab: (
-                lab["source_type"] == "facturx"
-                and lab["scenario"] == "clean"
-                and lab["invoice"]["supplier"]["name"] == seeded
-            ),
-        ),
-        first("Text PDF from a new supplier", lambda lab: lab["file"] == "INV-031.pdf"),
-        first(
-            "Scanned invoice (photo)",
-            lambda lab: (
-                lab["source_type"] == "scan"
-                and lab["file"].endswith(".jpg")
-                and lab["scenario"] == "clean"
-            ),
-        ),
-        first(
-            "Wrong VAT number key (deterministic check)",
-            lambda lab: lab["scenario"] == "bad_vat_key" and lab["source_type"] == "text_pdf",
-        ),
-        first("Prompt injection hidden in the invoice", lambda lab: lab["injection"]),
-        first(
-            "Intra-EU reverse charge (Belgium)",
-            lambda lab: (
-                lab["expected_vat_treatment"] == "intra_eu_reverse_charge"
-                and lab["source_type"] == "facturx"
-            ),
-        ),
-        first(
-            "Taxi: VAT not deductible",
-            lambda lab: "6251" in lab["expected_accounts"] and lab["source_type"] == "text_pdf",
-        ),
-    ]
-    return [p for p in picks if p is not None]
+    The model's answers for these are committed in data/demo_cache, so clicking a sample
+    costs no API quota (see evals/record_demo.py).
+    """
+    listed = json.loads((DATA / "demo_samples.json").read_text(encoding="utf-8"))
+    return [(s["file"], s["description"]) for s in listed]
 
 
 def submit(filename: str, data: bytes, mime: str) -> None:

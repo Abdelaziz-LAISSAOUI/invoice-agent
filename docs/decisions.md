@@ -117,3 +117,6 @@ Render free web services cannot receive private-network traffic, so the UI could
 
 ## M2-17. Shorter retries in the web app
 SDK retries are configurable: 3 attempts, 10 s max delay in the app (a visitor is waiting), 5 attempts, 60 s in the evaluation runner. When the model is unavailable the invoice goes to review with a plain message; the raw error is kept in the logs and the stored extraction errors.
+
+## M2-18. Recorded answers for the demo samples
+The free Gemini tier allows 500 requests a day, and one day of evaluation runs used it up, so the live demo could not process anything. The 7 samples on the "Try it" page (`data/synthetic/demo_samples.json`) now replay committed answers from `data/demo_cache`: `GeminiClient` reads that folder (`readonly_cache_dirs`) before calling the API and never writes to it. The pipeline runs exactly as live (checks, tools, entry, routing); only the model's text comes from the recording. Anything not recorded, such as an uploaded file, a changed prompt, or a sample whose supplier history changed after a review, calls the API. `evals/record_demo.py` records all samples into a temporary folder and keeps them only if every call succeeded; `--check` replays them, and a test fails on any missing answer once recordings exist. Usage logs mark these calls `cached=True`, so the demo's latency is not the model's latency.

@@ -9,6 +9,8 @@ in code. Two implementations:
 
 `GeminiClient` caches every response on disk, keyed by the exact request. With
 `replay_only=True` it never calls the API, so recorded responses can run in CI.
+`readonly_cache_dirs` are extra recordings it reads but never writes, such as the
+committed answers for the demo samples (data/demo_cache).
 """
 
 import hashlib
@@ -131,11 +133,13 @@ class GeminiClient:
         retry_attempts: int = 3,
         retry_max_delay_seconds: float = 10,
         cache_dir: str | Path | None = None,
+        readonly_cache_dirs: Sequence[str | Path] = (),
         replay_only: bool = False,
     ) -> None:
         self.model = model
         self._thinking_level = thinking_level
         self._cache_dir = Path(cache_dir) if cache_dir else None
+        self._readonly_dirs = [Path(d) for d in readonly_cache_dirs if d]
         self._replay_only = replay_only
         self._client: genai.Client | None = None
         if not replay_only:
@@ -208,10 +212,18 @@ class GeminiClient:
     ) -> tuple[types.GenerateContentResponse, Usage]:
         key = self._cache_key(contents, config)
         path = self._cache_dir / f"{key}.json" if self._cache_dir else None
+        recorded = next(
+            (
+                p
+                for p in [path, *(d / f"{key}.json" for d in self._readonly_dirs)]
+                if p is not None and p.exists()
+            ),
+            None,
+        )
         started = time.perf_counter()
         cached = False
-        if path is not None and path.exists():
-            response = types.GenerateContentResponse.model_validate_json(path.read_text())
+        if recorded is not None:
+            response = types.GenerateContentResponse.model_validate_json(recorded.read_text())
             cached = True
         elif self._replay_only or self._client is None:
             raise ReplayMissError(f"no recorded response for {task} (key {key[:12]})")
@@ -401,5 +413,6 @@ def make_llm_client() -> LLMClient:
         retry_attempts=settings.llm_retry_attempts,
         retry_max_delay_seconds=settings.llm_retry_max_delay_seconds,
         cache_dir=settings.llm_cache_dir or None,
+        readonly_cache_dirs=[settings.llm_demo_cache_dir] if settings.llm_demo_cache_dir else [],
         replay_only=settings.llm_replay_only,
     )
