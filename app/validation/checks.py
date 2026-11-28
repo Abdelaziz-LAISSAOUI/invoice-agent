@@ -113,13 +113,20 @@ def expected_vat_by_rate(invoice: Invoice) -> dict[Decimal, Decimal]:
     for line in invoice.lines:
         assert line.vat_rate is not None and line.net_amount is not None
         bases[line.vat_rate] += line.net_amount
-    return {
-        rate: (base * rate / 100).quantize(CENT, rounding=ROUND_HALF_UP)
-        for rate, base in bases.items()
-    }
+    return {rate: _vat_of(base, rate) for rate, base in bases.items()}
+
+
+def _vat_of(base: Decimal, rate: Decimal) -> Decimal:
+    return (base * rate / 100).quantize(CENT, rounding=ROUND_HALF_UP)
 
 
 def check_vat_calc(invoice: Invoice, context: CheckContext) -> list[CheckResult]:
+    """Check VAT for each rate, using the invoice's VAT breakdown when it has one.
+
+    With a breakdown (BOFiP §300, per-rate totals), three things are checked:
+    each row's VAT = base x rate, each row's base = the lines at that rate, and the rows
+    add up to total_vat. Without one, only the sum over rates is compared (decisions M1-4).
+    """
     code = CheckCode.VAT_CALC
     if (
         not invoice.lines
@@ -128,20 +135,67 @@ def check_vat_calc(invoice: Invoice, context: CheckContext) -> list[CheckResult]
     ):
         return _skipped(code, "line rates, line amounts or total_vat missing")
 
-    # The Invoice model stores only the total VAT, not a per-rate breakdown, so we compare
-    # the sum of per-rate amounts to the total. See docs/decisions.md (M1-4).
     by_rate = expected_vat_by_rate(invoice)
-    expected = sum(by_rate.values(), Decimal(0))
-    if abs(expected - invoice.total_vat) > TOLERANCE:
-        detail = ", ".join(f"{rate}%: {amount}" for rate, amount in sorted(by_rate.items()))
-        return [
+    if not invoice.vat_breakdown:
+        expected = sum(by_rate.values(), Decimal(0))
+        if abs(expected - invoice.total_vat) > TOLERANCE:
+            detail = ", ".join(f"{rate}%: {amount}" for rate, amount in sorted(by_rate.items()))
+            return [
+                _result(
+                    code,
+                    Severity.BLOCKING,
+                    f"expected VAT {expected} ({detail}) != total_vat {invoice.total_vat}",
+                )
+            ]
+        return [_result(code, Severity.INFO, "no VAT breakdown; checked the total only")]
+
+    results = []
+    line_bases: dict[Decimal, Decimal] = defaultdict(Decimal)
+    for line in invoice.lines:
+        assert line.vat_rate is not None and line.net_amount is not None
+        line_bases[line.vat_rate] += line.net_amount
+
+    seen_rates = set()
+    for row in invoice.vat_breakdown:
+        if row.rate is None or row.base is None or row.vat is None:
+            results.append(_result(code, Severity.BLOCKING, "VAT breakdown row is incomplete"))
+            continue
+        seen_rates.add(row.rate)
+        if abs(_vat_of(row.base, row.rate) - row.vat) > TOLERANCE:
+            results.append(
+                _result(
+                    code,
+                    Severity.BLOCKING,
+                    f"{row.rate}%: VAT {row.vat} != base {row.base} x rate "
+                    f"= {_vat_of(row.base, row.rate)}",
+                )
+            )
+        if abs(line_bases.get(row.rate, Decimal(0)) - row.base) > TOLERANCE:
+            results.append(
+                _result(
+                    code,
+                    Severity.BLOCKING,
+                    f"{row.rate}%: base {row.base} != sum of lines at that rate "
+                    f"{line_bases.get(row.rate, Decimal(0))}",
+                )
+            )
+    for rate in sorted(set(line_bases) - seen_rates):
+        results.append(
+            _result(code, Severity.BLOCKING, f"lines at {rate}% have no VAT breakdown row")
+        )
+
+    breakdown_vat = sum(
+        (row.vat for row in invoice.vat_breakdown if row.vat is not None), Decimal(0)
+    )
+    if abs(breakdown_vat - invoice.total_vat) > TOLERANCE:
+        results.append(
             _result(
                 code,
                 Severity.BLOCKING,
-                f"expected VAT {expected} ({detail}) != total_vat {invoice.total_vat}",
+                f"VAT breakdown sums to {breakdown_vat} != total_vat {invoice.total_vat}",
             )
-        ]
-    return []
+        )
+    return results
 
 
 # --- VAT_RATE ------------------------------------------------------------------------
@@ -320,11 +374,19 @@ def _missing(
     return missing
 
 
+def _is_french(party: Party) -> bool:
+    return party.country in (None, "", "FR")
+
+
 def check_mandatory(invoice: Invoice, context: CheckContext) -> list[CheckResult]:
     code = CheckCode.MANDATORY
+    commercial = _missing(invoice, _COMMERCIAL_HEADER, ())
+    if not _is_french(invoice.supplier):
+        # The SIREN is a French register number; a supplier established elsewhere has none.
+        commercial = [f for f in commercial if f != "supplier.siren"]
     groups = (
         ("tax mentions (BOI-TVA-DECLA-30-20-20-10)", _missing(invoice, _TAX_HEADER, _TAX_LINE)),
-        ("commercial mentions", _missing(invoice, _COMMERCIAL_HEADER, ())),
+        ("commercial mentions", commercial),
         ("data needed for the entry", _missing(invoice, _PIPELINE_HEADER, _PIPELINE_LINE)),
     )
     results = [

@@ -70,6 +70,21 @@ class InvoiceLine(_Model):
     )
 
 
+class VatSubtotal(_Model):
+    """One row of the invoice's VAT breakdown: the total HT and the VAT for one rate.
+
+    BOI-TVA-DECLA-30-20-20-10 §300 (CGI ann. II art. 242 nonies A, I-11°) makes these
+    per-rate totals a mandatory mention. Factur-X: BG-23.
+    """
+
+    rate: Decimal | None = None
+    category: VatCategory | None = None
+    base: Decimal | None = None
+    vat: Decimal | None = None
+
+    _no_float = field_validator("rate", "base", "vat", mode="before")(_reject_float)
+
+
 class Invoice(_Model):
     number: str | None = None
     issue_date: date | None = None
@@ -78,6 +93,7 @@ class Invoice(_Model):
     supplier: Party = Field(default_factory=Party)
     buyer: Party = Field(default_factory=Party)
     lines: list[InvoiceLine] = Field(default_factory=list)
+    vat_breakdown: list[VatSubtotal] = Field(default_factory=list)
     total_net: Decimal | None = None
     total_vat: Decimal | None = None
     total_gross: Decimal | None = None

@@ -1,4 +1,3 @@
-from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -15,7 +14,7 @@ from app.ingestion.facturx import (
     sha256_of,
 )
 from app.schemas import Invoice, SourceType
-from data.synthetic.generate import Company, build_cii, render_pdf, to_facturx
+from data.synthetic.generate import Company, build_cii, render_pdf, to_facturx, with_totals
 from tests.factories import make_invoice
 
 SUPPLIER = Company(
@@ -26,15 +25,7 @@ BUYER = Company("Client Test SAS", "987654324", "98765432400019", "2 rue B", "69
 
 def single_rate_invoice() -> Invoice:
     invoice = make_invoice()
-    lines = [invoice.lines[0]]
-    return invoice.model_copy(
-        update={
-            "lines": lines,
-            "total_net": Decimal("100.00"),
-            "total_vat": Decimal("20.00"),
-            "total_gross": Decimal("120.00"),
-        }
-    )
+    return with_totals(invoice.model_copy(update={"lines": [invoice.lines[0]]}))
 
 
 def xml_with_profile(profile_id: str) -> bytes:

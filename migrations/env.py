@@ -13,8 +13,10 @@ config.set_main_option("sqlalchemy.url", get_settings().database_url)
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# No ORM models yet; set to Base.metadata once tables exist.
-target_metadata = None
+
+from app.review.models import Base  # noqa: E402
+
+target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:

@@ -12,7 +12,7 @@ from lxml import etree
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
-from app.schemas import Invoice, InvoiceLine, Party, SourceType, VatCategory
+from app.schemas import Invoice, InvoiceLine, Party, SourceType, VatCategory, VatSubtotal
 
 FACTURX_FILENAME = "factur-x.xml"
 
@@ -210,6 +210,15 @@ def parse_cii(xml_bytes: bytes) -> Invoice:
         supplier=_party(agreement.find("ram:SellerTradeParty", NS)),
         buyer=_party(agreement.find("ram:BuyerTradeParty", NS)),
         lines=[_line(n) for n in tx.findall("ram:IncludedSupplyChainTradeLineItem", NS)],
+        vat_breakdown=[
+            VatSubtotal(
+                rate=_decimal(n, "ram:RateApplicablePercent"),
+                category=_category(n, "ram:CategoryCode"),
+                base=_decimal(n, "ram:BasisAmount"),
+                vat=_decimal(n, "ram:CalculatedAmount"),
+            )
+            for n in settlement.findall("ram:ApplicableTradeTax", NS)
+        ],
         total_net=_decimal(settlement, f"{summary}/ram:TaxBasisTotalAmount"),
         total_vat=_decimal(settlement, total_vat_path),
         total_gross=_decimal(settlement, f"{summary}/ram:GrandTotalAmount"),

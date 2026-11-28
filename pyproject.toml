@@ -6,12 +6,16 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "alembic==1.20.1",
     "fastapi==0.165.0",
+    "google-genai==3.6.1",
     "httpx==0.29.0",
+    "langgraph==1.2.24",
     "lxml==6.2.0",
+    "pdfplumber==0.11.11",
     "psycopg[binary]==3.3.9",
     "pydantic==2.14.4",
     "pydantic-settings==2.16.3",
     "pypdf==7.2.0",
+    "python-multipart==0.0.34",
     "sqlalchemy==2.1.9",
     "uvicorn[standard]==0.54.0",
 ]
@@ -52,5 +56,5 @@ addopts = "-ra"
 
 [[tool.mypy.overrides]]
 # Untyped third-party packages, used only by the generator and tests.
-module = ["facturx", "reportlab.*", "stdnum.*"]
+module = ["facturx", "reportlab.*", "stdnum.*", "pypdfium2", "pypdfium2.*"]
 ignore_missing_imports = true

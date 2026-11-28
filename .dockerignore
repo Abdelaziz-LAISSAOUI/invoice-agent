@@ -1,11 +1,12 @@
 .env
 .git
 .venv
+.cache
 **/__pycache__
 .mypy_cache
 .ruff_cache
 .pytest_cache
-data/
+data/synthetic/invoices/
 evals/
 tests/
 docs/

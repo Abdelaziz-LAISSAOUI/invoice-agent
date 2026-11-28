@@ -1,0 +1,10 @@
+{
+  "client_id": "atelier-boreal",
+  "name": "Atelier Boréal SAS",
+  "siren": "718655137",
+  "vat_number": "FR64718655137",
+  "activity": "Conception et fabrication de mobilier sur mesure",
+  "vat_regime": "réel normal",
+  "fully_taxable": true,
+  "note": "Fictional company. All its sales are subject to VAT, so input VAT is deductible."
+}

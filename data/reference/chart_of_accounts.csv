@@ -1,0 +1,20 @@
+account,label,kind,usage_hint,vat_deduction,vat_note,source_page
+401,Fournisseurs,supplier,Dette fournisseur (crédit de chaque achat),,,511
+4452,TVA due intracommunautaire,vat_due,TVA due sur achats intracommunautaires autoliquidés,,,512
+44562,TVA sur immobilisations,vat_deductible_fixed_asset,TVA déductible sur immobilisations,,,513
+44566,TVA sur autres biens et services,vat_deductible,TVA déductible sur autres biens et services,,,513
+6061,"Fournitures non stockables (eau, énergie, etc.)",expense,"Électricité, gaz, eau, énergie",normal,,516
+6063,Fournitures d'entretien et de petit équipement,expense,"Produits d'entretien, nettoyage, petit équipement, petit outillage",normal,,516
+6064,Fournitures administratives,expense,"Fournitures de bureau : papier, ramettes, classeurs, encre, cartouches",normal,,516
+607,Achats de marchandises,expense,Marchandises achetées pour être revendues,normal,,516
+613,Locations,expense,"Loyer de locaux, location de matériel",normal,,516
+615,Entretien et réparation,expense,"Contrat d'entretien, maintenance, réparation, dépannage, intervention technicien",normal,,516
+616,Primes d'assurances,expense,"Primes d'assurance, multirisque, responsabilité civile",normal,,516
+6181,Documentation générale,expense,"Livres, ouvrages, presse, abonnement journal ou revue, documentation",normal,,516
+6226,Honoraires,expense,"Honoraires : avocat, expert-comptable, conseil, consultant, traduction",normal,,517
+6251,Voyages et déplacements,expense,"Voyages et déplacements : train, taxi, avion, VTC",restricted,BOI-TVA-DED-30-30-30 §10: VAT on passenger transport is not deductible,517
+6256,Missions,expense,"Missions : hôtel, hébergement, repas en déplacement",restricted,BOI-TVA-DED-30-30-10 §1: VAT on free lodging of directors or staff is not deductible,517
+6257,Réceptions,expense,"Réceptions, repas d'affaires avec des tiers, cadeaux",restricted,TO VERIFY: VAT on receptions and gifts is only partly deductible,517
+626,Frais postaux et de télécommunications,expense,"Téléphone, internet, fibre, abonnement mobile, forfait, frais postaux, affranchissement",normal,,517
+627,Services bancaires et assimilés,expense,Frais et commissions bancaires,normal,,517
+2183,Matériel de bureau et matériel informatique,fixed_asset,"Ordinateur, matériel informatique ou de bureau à immobiliser",normal,,508

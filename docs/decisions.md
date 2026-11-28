@@ -64,3 +64,44 @@ Not done yet: exemption reason text (BT-120) and a per-rate VAT breakdown. BOFiP
 
 ## M1-12. MANDATORY is split by legal source
 Tax mentions are checked against BOI-TVA-DECLA-30-20-20-10 (read from the BOFiP open-data set `bofip-vigueur` on data.economie.gouv.fr; valid from 2013-10-18), with the paragraph number next to each field. Due date and supplier SIREN come from the Code de commerce and stay `TO VERIFY`. Currency, gross total and line net amount are not legal mentions but the entry builder needs them. Each group is a separate result, so the reviewer sees which rule was broken.
+
+## M2-1. Per-rate VAT breakdown added to `Invoice`
+`vat_breakdown: list[VatSubtotal]` (rate, category, base, VAT). BOFiP §300 makes the per-rate totals a mandatory mention, and Factur-X carries them (BG-23). VAT_CALC now checks each row (VAT = base x rate, base = lines at that rate, rows add up to the total), which closes the cancelling-errors gap of M1-4. Without a breakdown it falls back to the total.
+
+## M2-2. `generate_content`, not the newer Interactions API
+Google's docs now feature `client.interactions.create`. We use `models.generate_content` because it is stable in the pinned SDK (google-genai 3.6.1) and was tested live: structured output (`response_json_schema`) together with function calling works on `gemini-3.5-flash-lite`.
+
+## M2-3. We run the tool loop ourselves
+Automatic function calling is disabled. Our loop counts calls (max 6), logs each one, and after the limit forces a final answer (`FunctionCallingConfigMode.NONE`). The model's content is sent back unchanged because Gemini 3 needs its thought signatures. The loop lives in `GeminiClient`, so provider details stay out of the agent.
+
+## M2-4. Retries: SDK backoff for HTTP errors, our own for content
+The SDK's `HttpRetryOptions` handles 408/429/5xx with exponential backoff and jitter. On top of that: one extraction retry on schema failure (section 7), and one retry of the account choice. A failed call is retried *without* putting the error text in the prompt, so the request stays reproducible.
+
+## M2-5. Response cache keyed on stable content; replay mode for CI
+Every response is cached on disk under a hash of what the model sees (texts, file hashes, tool calls and results, thought signatures, schema, tools). SDK objects themselves are not hashed: a live response and the same response reloaded from disk serialise differently. `replay_only=True` never calls the API, so recorded runs give identical numbers in CI.
+
+## M2-6. The model returns numbers as strings
+The extraction schema uses strings for amounts and dates; Python converts them to `Decimal` and `date`. A value that is not a number makes the answer invalid (retry, then review). No float ever exists, and a malformed value is never silently guessed.
+
+## M2-7. Account numbers are normalised, then checked against the chart
+The model sometimes writes "6061 Fournitures non stockables..." instead of "6061". `verify` keeps the leading number; the account must still be in the chart and choosable, otherwise one revision, then review.
+
+## M2-8. VAT treatment is decided in Python, from facts on the invoice
+French supplier + category S + positive rates = domestic. Supplier in another EU state + category K or AE + zero VAT = intra-EU reverse charge. Anything else is unsupported and goes to review. Reverse charge is self-assessed at 20 % and always goes to review until RAG can cite the rule (milestone 3).
+
+## M2-9. Non-deductible VAT accounts go to review
+BOFiP confirms that VAT on passenger transport (BOI-TVA-DED-30-30-30 §10) and on free lodging of staff (BOI-TVA-DED-30-30-10 §1) is not deductible. 6251, 6256 and 6257 are marked `restricted` in the chart; the builder refuses them, so they go to review (section 9: non-deductible VAT is out of scope until supported).
+
+## M2-10. Warnings route to review too
+Section 10 lists "a blocking check failed". We also route warnings (unusual rate, due date before issue date, missing buyer SIREN): auto-approval is for clean invoices only. This is stricter than the minimum.
+
+## M2-11. Prompt-injection defence in three layers
+1. Document text is wrapped in `<document>` tags and the system prompt says it is untrusted.
+2. The extractor reports `contains_instructions`; a true value routes to review. This is a detection signal, not a confidence score.
+3. The model never writes amounts or approves anything: amounts come from extraction and Python, routing is Python. Tested with INV-054, which asks for account 6226 and a gross of 1.00 EUR.
+
+## M2-12. SQLite in unit tests, PostgreSQL in Docker
+Models use generic `JSON` and `Numeric` types so tests run on in-memory SQLite without Docker. A test runs the Alembic migrations on SQLite and compares the result with the models. The pgvector migration only runs on PostgreSQL.
+
+## M2-13. Demo supplier history is seeded
+Six of the eight domestic suppliers get three past approvals each (`app/review/seed.py`), so the demo shows both auto-approval and review. The bookshop and the press publisher stay "new". Demo data only.

@@ -1,0 +1,291 @@
+"""The invoice pipeline as a LangGraph state graph (CLAUDE.md section 5).
+
+upload -> extract -> validate -> load_context -> propose -> verify -> route
+                                                    ^          |
+                                                    +-- once --+  (one revision loop)
+
+The LLM is used in `extract` (text PDFs and scans only) and `propose` (account choice
+and justification). Checks, the entry amounts, balancing and routing are plain Python.
+"""
+
+import re
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+from typing import Any, Literal, TypedDict
+
+from langgraph.graph import END, START, StateGraph
+from pydantic import BaseModel, Field
+
+from app.accounting.chart import Chart
+from app.accounting.entry import (
+    BuiltEntry,
+    OutOfScopeError,
+    UnbalancedEntryError,
+    build_entry,
+    vat_treatment,
+)
+from app.agent.prompts import (
+    PROPOSE_PROMPT_VERSION,
+    PROPOSE_SYSTEM,
+    REVISION_NOTE,
+    allowed_accounts_text,
+    invoice_for_prompt,
+)
+from app.agent.routing import RoutingInput, review_reasons
+from app.agent.tools import HistoryItem, ToolContext, as_tool_specs
+from app.core.llm import LLMClient, LLMError, ToolCallRecord, Usage
+from app.ingestion.extract import ExtractionOutcome, extract_invoice
+from app.schemas import (
+    CheckResult,
+    Invoice,
+    InvoiceStatus,
+    Proposal,
+    ReviewReason,
+    VatTreatment,
+)
+from app.validation import CheckContext, ClientCompany, KnownInvoice, run_checks
+
+MAX_TOOL_CALLS = 6
+MAX_REVISIONS = 1
+
+
+class LineChoice(BaseModel):
+    line: int = Field(description="Line number, starting at 1")
+    account: str
+
+
+class AccountChoice(BaseModel):
+    lines: list[LineChoice]
+    justification: str
+
+
+@dataclass(frozen=True)
+class AgentDeps:
+    llm: LLMClient
+    chart: Chart
+    client: ClientCompany
+    client_id: str
+    client_profiles: dict[str, dict[str, Any]]
+    supplier_history: Callable[[str], list[HistoryItem]]
+    known_invoices: Callable[[], Sequence[KnownInvoice]]
+    today: Callable[[], date]
+    gross_threshold: Decimal
+
+
+class AgentState(TypedDict, total=False):
+    data: bytes
+    extraction: ExtractionOutcome
+    invoice: Invoice | None
+    checks: list[CheckResult]
+    history: list[HistoryItem]
+    choice: AccountChoice | None
+    choice_error: str | None  # the model answered, but the answer is invalid
+    model_error: str | None  # the call itself failed (quota, timeout, server error)
+    revisions: int
+    tool_calls: list[ToolCallRecord]
+    usage: list[Usage]
+    entry: BuiltEntry | None
+    out_of_scope: list[str]
+    proposal: Proposal
+    status: InvoiceStatus
+
+
+ACCOUNT_RE = re.compile(r"^\s*(\d{3,8})\b")
+
+
+def account_number(raw: str) -> str:
+    """Keep the leading account number ("6064 Fournitures..." -> "6064").
+
+    The model sometimes appends the label. The number must still be in the chart.
+    """
+    match = ACCOUNT_RE.match(raw)
+    return match.group(1) if match else raw.strip()
+
+
+def supplier_key(invoice: Invoice) -> str | None:
+    """SIREN for French suppliers, VAT number otherwise."""
+    return invoice.supplier.siren or invoice.supplier.vat_number
+
+
+def build_graph(deps: AgentDeps) -> Any:
+    tool_ctx = ToolContext(
+        chart=deps.chart,
+        supplier_history=deps.supplier_history,
+        client_profiles=deps.client_profiles,
+    )
+    tools = as_tool_specs(tool_ctx)
+
+    def extract(state: AgentState) -> AgentState:
+        outcome = extract_invoice(state["data"], deps.llm)
+        out_of_scope = []
+        if outcome.invoice is not None and outcome.document_type != "invoice":
+            out_of_scope.append(f"document type {outcome.document_type}: only invoices")
+        return {
+            "extraction": outcome,
+            "invoice": outcome.invoice,
+            "usage": list(outcome.usage),
+            "out_of_scope": out_of_scope,
+            "tool_calls": [],
+            "revisions": 0,
+            "checks": [],
+            "history": [],
+            "choice": None,
+            "entry": None,
+        }
+
+    def after_extract(state: AgentState) -> Literal["validate", "route"]:
+        return "validate" if state["invoice"] is not None and not state["out_of_scope"] else "route"
+
+    def validate(state: AgentState) -> AgentState:
+        invoice = state["invoice"]
+        assert invoice is not None
+        context = CheckContext(
+            today=deps.today(), client=deps.client, known_invoices=tuple(deps.known_invoices())
+        )
+        return {"checks": run_checks(invoice, context)}
+
+    def load_context(state: AgentState) -> AgentState:
+        invoice = state["invoice"]
+        assert invoice is not None
+        key = supplier_key(invoice)
+        return {"history": deps.supplier_history(key) if key else []}
+
+    def propose(state: AgentState) -> AgentState:
+        invoice = state["invoice"]
+        assert invoice is not None
+        system = PROPOSE_SYSTEM.format(accounts=allowed_accounts_text(deps.chart))
+        if state.get("choice_error"):
+            system += REVISION_NOTE.format(error=state["choice_error"])
+        try:
+            result = deps.llm.generate(
+                task="propose-accounts",
+                prompt_version=PROPOSE_PROMPT_VERSION,
+                system=system,
+                parts=[
+                    f"Client id: {deps.client_id}. Invoice date: {invoice.issue_date}.",
+                    invoice_for_prompt(invoice),
+                ],
+                schema=AccountChoice,
+                tools=tools,
+                max_tool_calls=MAX_TOOL_CALLS,
+            )
+        except LLMError as exc:
+            # Retried once without any note: the error text must not enter the prompt.
+            return {"choice": None, "choice_error": None, "model_error": str(exc)[:300]}
+        return {
+            "choice": result.value,
+            "choice_error": None,
+            "model_error": None,
+            "usage": state["usage"] + result.usage,
+            "tool_calls": state["tool_calls"] + result.tool_calls,
+        }
+
+    def verify(state: AgentState) -> AgentState:
+        """Check the model's choice in code, then let Python build the entry."""
+        invoice, choice = state["invoice"], state["choice"]
+        assert invoice is not None
+        revisions = state["revisions"]
+        if choice is None:
+            return {"revisions": revisions + 1}
+        by_line = {c.line: c.account for c in choice.lines}
+        expected = list(range(1, len(invoice.lines) + 1))
+        if sorted(by_line) != expected:
+            return {
+                "choice_error": f"give exactly one account for lines {expected}",
+                "revisions": revisions + 1,
+            }
+        accounts = [account_number(by_line[i]) for i in expected]
+        unknown = [
+            a for a in accounts if (acc := deps.chart.get(a)) is None or not acc.is_choosable
+        ]
+        if unknown:
+            return {
+                "choice_error": f"accounts {unknown} are not in the allowed list",
+                "revisions": revisions + 1,
+            }
+        try:
+            entry = build_entry(invoice, accounts, deps.chart)
+        except OutOfScopeError as exc:
+            return {"entry": None, "choice_error": None, "out_of_scope": [str(exc)]}
+        except UnbalancedEntryError as exc:  # inconsistent invoice totals
+            return {"entry": None, "choice_error": None, "out_of_scope": [f"entry: {exc}"]}
+        return {"entry": entry, "choice_error": None}
+
+    def after_verify(state: AgentState) -> Literal["propose", "route"]:
+        failed = state.get("choice_error") or state.get("model_error")
+        if failed and state["revisions"] <= MAX_REVISIONS:
+            return "propose"
+        return "route"
+
+    def route(state: AgentState) -> AgentState:
+        invoice = state.get("invoice")
+        choice = state.get("choice")
+        entry = state.get("entry")
+        accounts = (
+            [account_number(c.account) for c in sorted(choice.lines, key=lambda c: c.line)]
+            if choice
+            else []
+        )
+        treatment = entry.treatment if entry else (vat_treatment(invoice) if invoice else None)
+        out_of_scope = list(state.get("out_of_scope", []))
+        if state.get("choice_error"):
+            out_of_scope.append(f"no valid account choice: {state['choice_error']}")
+        if state.get("model_error") and choice is None:
+            out_of_scope.append(f"model unavailable: {state['model_error']}")
+        reasons = review_reasons(
+            RoutingInput(
+                extraction=state["extraction"],
+                invoice=invoice,
+                checks=state.get("checks", []),
+                history=state.get("history", []),
+                proposed_accounts=accounts,
+                treatment=treatment,
+                has_citations=False,  # citations come with RAG in milestone 3
+                entry_built=entry is not None,
+                out_of_scope=out_of_scope,
+                gross_threshold=deps.gross_threshold,
+            )
+        )
+        proposal = Proposal(
+            entry_lines=entry.lines if entry else [],
+            vat_treatment=treatment or VatTreatment.UNSUPPORTED,
+            justification=choice.justification if choice else "",
+            citations=[],
+            review_reasons=sorted({reason for reason, _ in reasons}),
+            review_details=[detail for _, detail in reasons] + (entry.notes if entry else []),
+        )
+        status = InvoiceStatus.NEEDS_REVIEW if reasons else InvoiceStatus.AUTO_APPROVED
+        return {"proposal": proposal, "status": status}
+
+    graph = StateGraph(AgentState)
+    graph.add_node("extract", extract)
+    graph.add_node("validate", validate)
+    graph.add_node("load_context", load_context)
+    graph.add_node("propose", propose)
+    graph.add_node("verify", verify)
+    graph.add_node("route", route)
+    graph.add_edge(START, "extract")
+    graph.add_conditional_edges("extract", after_extract, ["validate", "route"])
+    graph.add_edge("validate", "load_context")
+    graph.add_edge("load_context", "propose")
+    graph.add_edge("propose", "verify")
+    graph.add_conditional_edges("verify", after_verify, ["propose", "route"])
+    graph.add_edge("route", END)
+    return graph.compile()
+
+
+def run_pipeline(deps: AgentDeps, data: bytes) -> AgentState:
+    state: AgentState = build_graph(deps).invoke({"data": data})
+    return state
+
+
+__all__ = [
+    "AccountChoice",
+    "AgentDeps",
+    "AgentState",
+    "ReviewReason",
+    "run_pipeline",
+    "supplier_key",
+]

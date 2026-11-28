@@ -8,3 +8,4 @@ __pycache__/
 # Never commit real invoices; only generated synthetic data goes in data/synthetic.
 *.pdf
 !data/synthetic/**/*.pdf
+.cache/

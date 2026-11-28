@@ -22,6 +22,8 @@ services:
         required: false
     environment:
       DATABASE_URL: postgresql+psycopg://invoice:invoice@db:5432/invoice
+      # The response cache is for development and evaluation only.
+      LLM_CACHE_DIR: ""
     ports:
       - "8000:8000"
     depends_on:

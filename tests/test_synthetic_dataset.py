@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from app.ingestion.facturx import read_facturx
-from app.schemas import Severity
+from app.schemas import Invoice, Severity
 from app.validation import CheckContext, ClientCompany, KnownInvoice, run_checks
 
 DATA = Path(__file__).parent.parent / "data" / "synthetic"
@@ -16,13 +16,29 @@ LABELS = [json.loads(line) for line in (DATA / "labels.jsonl").read_text().split
 MANIFEST = json.loads((DATA / "manifest.json").read_text())
 
 
-def test_dataset_has_30_invoices_with_errors_and_both_profiles() -> None:
-    assert len(LABELS) == 30
-    assert sum(1 for label in LABELS if label["expected_issues"]) >= 10
-    assert {label["profile"] for label in LABELS} == {"BASIC", "EN 16931"}
+FACTURX = [label for label in LABELS if label["source_type"] == "facturx"]
 
 
-@pytest.mark.parametrize("label", LABELS, ids=[label["file"] for label in LABELS])
+def load_invoice(label: dict[str, Any]) -> Invoice:
+    """Factur-X files are read with the real reader. Text PDFs and scans need the LLM,
+    so for them the checks run on the labelled (true) invoice."""
+    if label["source_type"] == "facturx":
+        return read_facturx((DATA / "invoices" / label["file"]).read_bytes())
+    return Invoice.model_validate(label["invoice"]).model_copy(
+        update={"document_hash": label["document_hash"]}
+    )
+
+
+def test_dataset_composition() -> None:
+    assert len(LABELS) == 54
+    assert sum(1 for label in LABELS if label["expected_issues"]) >= 15
+    assert {label["profile"] for label in FACTURX} == {"BASIC", "EN 16931"}
+    assert {label["source_type"] for label in LABELS} == {"facturx", "text_pdf", "scan"}
+    assert sum(label["injection"] for label in LABELS) == 1
+    assert any(label["expected_vat_treatment"] == "intra_eu_reverse_charge" for label in LABELS)
+
+
+@pytest.mark.parametrize("label", FACTURX, ids=[label["file"] for label in FACTURX])
 def test_extracted_fields_match_label(label: dict[str, Any]) -> None:
     pdf = (DATA / "invoices" / label["file"]).read_bytes()
     invoice = read_facturx(pdf)
@@ -38,7 +54,7 @@ def test_checks_raise_exactly_the_labelled_issues() -> None:
     known: list[KnownInvoice] = []
     mismatches = []
     for label in LABELS:
-        invoice = read_facturx((DATA / "invoices" / label["file"]).read_bytes())
+        invoice = load_invoice(label)
         results = run_checks(invoice, CheckContext(today, client, tuple(known)))
         got = {(r.code.value, r.severity.value) for r in results if r.severity != Severity.INFO}
         expected = {(i["code"], i["severity"]) for i in label["expected_issues"]}

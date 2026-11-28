@@ -17,7 +17,7 @@ jobs:
       - run: uv sync --frozen --group dev
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run mypy app tests data
+      - run: uv run mypy app tests data evals
       # No real LLM calls in CI: no GEMINI_API_KEY is provided here.
       - run: uv run pytest
       # The committed dataset must match what the generator produces (hashes excluded,
