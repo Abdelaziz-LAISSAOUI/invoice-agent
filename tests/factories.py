@@ -3,7 +3,7 @@
 from datetime import date
 from decimal import Decimal
 
-from app.schemas import Invoice, InvoiceLine, Party
+from app.schemas import Invoice, InvoiceLine, Party, VatCategory
 from app.validation import CheckContext, ClientCompany
 from app.validation.identifiers import french_vat_number
 
@@ -46,6 +46,7 @@ def make_invoice(**overrides: object) -> Invoice:
                 unit_price=Decimal("50.00"),
                 net_amount=Decimal("100.00"),
                 vat_rate=Decimal("20"),
+                vat_category=VatCategory.STANDARD,
             ),
             InvoiceLine(
                 description="Service",
@@ -53,6 +54,7 @@ def make_invoice(**overrides: object) -> Invoice:
                 unit_price=Decimal("50.00"),
                 net_amount=Decimal("50.00"),
                 vat_rate=Decimal("10"),
+                vat_category=VatCategory.STANDARD,
             ),
         ],
         "total_net": Decimal("150.00"),

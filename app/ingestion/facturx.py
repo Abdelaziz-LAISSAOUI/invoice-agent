@@ -12,7 +12,7 @@ from lxml import etree
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
-from app.schemas import Invoice, InvoiceLine, Party, SourceType
+from app.schemas import Invoice, InvoiceLine, Party, SourceType, VatCategory
 
 FACTURX_FILENAME = "factur-x.xml"
 
@@ -131,6 +131,16 @@ def _party(node: etree._Element | None) -> Party:
     )
 
 
+def _category(node: etree._Element, path: str) -> VatCategory | None:
+    raw = _text(node, path)
+    if raw is None:
+        return None
+    try:
+        return VatCategory(raw)
+    except ValueError as exc:
+        raise FacturXError(f"unsupported VAT category code {raw!r}") from exc
+
+
 def _line(node: etree._Element) -> InvoiceLine:
     if (
         node.find(
@@ -154,6 +164,9 @@ def _line(node: etree._Element) -> InvoiceLine:
         vat_rate=_decimal(
             node,
             "ram:SpecifiedLineTradeSettlement/ram:ApplicableTradeTax/ram:RateApplicablePercent",
+        ),
+        vat_category=_category(
+            node, "ram:SpecifiedLineTradeSettlement/ram:ApplicableTradeTax/ram:CategoryCode"
         ),
     )
 

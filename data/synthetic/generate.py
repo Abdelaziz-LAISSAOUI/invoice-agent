@@ -37,7 +37,7 @@ from app.ingestion.facturx import (
     SCHEME_SIRET,
     sha256_of,
 )
-from app.schemas import CheckCode, Invoice, InvoiceLine, Party, Severity
+from app.schemas import CheckCode, Invoice, InvoiceLine, Party, Severity, VatCategory
 from app.validation.identifiers import french_vat_number, luhn_is_valid
 
 SEED = 20261128
@@ -191,6 +191,7 @@ def make_lines(rng: random.Random, supplier: SupplierProfile, rate: Decimal) -> 
                 unit_price=unit_price,
                 net_amount=(quantity * unit_price).quantize(CENT, rounding=ROUND_HALF_UP),
                 vat_rate=rate,
+                vat_category=VatCategory.STANDARD,
             )
         )
     return lines
@@ -389,7 +390,7 @@ def build_cii(inv: Invoice, profile_id: str, supplier: Company, buyer: Company) 
         line_settlement = _el(item, "ram:SpecifiedLineTradeSettlement")
         tax = _el(line_settlement, "ram:ApplicableTradeTax")
         _el(tax, "ram:TypeCode", "VAT")
-        _el(tax, "ram:CategoryCode", "S")
+        _el(tax, "ram:CategoryCode", (line.vat_category or VatCategory.STANDARD).value)
         _el(tax, "ram:RateApplicablePercent", _rate(line.vat_rate))
         summ = _el(line_settlement, "ram:SpecifiedTradeSettlementLineMonetarySummation")
         _el(summ, "ram:LineTotalAmount", _amount(line.net_amount))

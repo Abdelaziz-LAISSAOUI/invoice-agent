@@ -3,7 +3,7 @@
 from datetime import date
 from decimal import Decimal
 
-from app.schemas import CheckCode, CheckResult, InvoiceLine, Party, Severity
+from app.schemas import CheckCode, CheckResult, InvoiceLine, Party, Severity, VatCategory
 from app.validation import KnownInvoice, run_checks
 from app.validation.checks import (
     check_buyer,
@@ -103,6 +103,27 @@ def test_vat_rate_pass_for_french_rates() -> None:
     assert problems(check_vat_rate(invoice, make_context())) == []
 
 
+def test_vat_rate_pass_for_consistent_categories() -> None:
+    lines = [
+        line("100", "20").model_copy(update={"vat_category": VatCategory.STANDARD}),
+        line("100", "0").model_copy(update={"vat_category": VatCategory.REVERSE_CHARGE}),
+        line("100", "0").model_copy(update={"vat_category": VatCategory.EXEMPT}),
+    ]
+    assert problems(check_vat_rate(make_invoice(lines=lines), make_context())) == []
+
+
+def test_vat_rate_fail_when_standard_category_has_zero_rate() -> None:
+    lines = [line("100", "0").model_copy(update={"vat_category": VatCategory.STANDARD})]
+    results = check_vat_rate(make_invoice(lines=lines), make_context())
+    assert problems(results) == [(CheckCode.VAT_RATE, BLOCK)]
+
+
+def test_vat_rate_fail_when_reverse_charge_has_a_rate() -> None:
+    lines = [line("100", "20").model_copy(update={"vat_category": VatCategory.REVERSE_CHARGE})]
+    results = check_vat_rate(make_invoice(lines=lines), make_context())
+    assert problems(results) == [(CheckCode.VAT_RATE, BLOCK)]
+
+
 def test_vat_rate_warns_for_unusual_rate() -> None:
     invoice = make_invoice(lines=[line("100", "19.6")])
     assert problems(check_vat_rate(invoice, make_context())) == [(CheckCode.VAT_RATE, WARN)]
@@ -177,9 +198,10 @@ def test_mandatory_pass() -> None:
 def test_mandatory_fail_lists_missing_fields() -> None:
     invoice = make_invoice(number=None, due_date=None)
     results = check_mandatory(invoice, make_context())
-    assert problems(results) == [(CheckCode.MANDATORY, BLOCK)]
-    assert "number" in results[0].message
-    assert "due_date" in results[0].message
+    # number is a tax mention (BOFiP), due_date a commercial one: two separate results.
+    assert problems(results) == [(CheckCode.MANDATORY, BLOCK), (CheckCode.MANDATORY, BLOCK)]
+    assert "tax mentions" in results[0].message and "number" in results[0].message
+    assert "commercial mentions" in results[1].message and "due_date" in results[1].message
 
 
 def test_mandatory_fail_on_missing_line_field() -> None:

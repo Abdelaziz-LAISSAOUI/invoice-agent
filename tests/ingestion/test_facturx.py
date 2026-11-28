@@ -119,6 +119,14 @@ def test_external_entities_are_not_resolved(tmp_path: Path) -> None:
     assert invoice.supplier.name != "TOP-SECRET"
 
 
+def test_unknown_vat_category_is_rejected() -> None:
+    xml = xml_with_profile(PROFILE_EN16931).replace(
+        b"<ram:CategoryCode>S</ram:CategoryCode>", b"<ram:CategoryCode>XX</ram:CategoryCode>", 1
+    )
+    with pytest.raises(FacturXError, match="VAT category"):
+        parse_cii(xml)
+
+
 def test_missing_optional_field_is_none() -> None:
     invoice = single_rate_invoice().model_copy(update={"due_date": None})
     parsed = parse_cii(build_cii(invoice, PROFILE_EN16931, SUPPLIER, BUYER))

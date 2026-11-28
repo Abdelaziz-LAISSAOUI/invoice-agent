@@ -13,6 +13,23 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
+class VatCategory(StrEnum):
+    """VAT category of a line, UNTDID 5305 codes as used by EN 16931 and Factur-X (BT-151).
+
+    A 0 % rate alone is ambiguous: exempt, zero-rated, reverse charge and intra-EU supply
+    are different treatments with different invoice mentions (BOI-TVA-DECLA-30-20-20-10
+    §490 and §520) and different journal entries.
+    """
+
+    STANDARD = "S"  # standard or reduced rate (20, 10, 5.5, 2.1)
+    ZERO_RATED = "Z"
+    EXEMPT = "E"
+    REVERSE_CHARGE = "AE"  # "Autoliquidation": the buyer owes the VAT
+    INTRA_EU_SUPPLY = "K"  # intra-community supply, exempt in the seller's state
+    EXPORT = "G"  # supply outside the EU
+    OUT_OF_SCOPE = "O"
+
+
 class SourceType(StrEnum):
     FACTURX = "facturx"
     TEXT_PDF = "text_pdf"
@@ -46,6 +63,7 @@ class InvoiceLine(_Model):
     unit_price: Decimal | None = None
     net_amount: Decimal | None = None
     vat_rate: Decimal | None = Field(default=None, description="Percent, e.g. 20 or 5.5")
+    vat_category: VatCategory | None = None
 
     _no_float = field_validator("quantity", "unit_price", "net_amount", "vat_rate", mode="before")(
         _reject_float

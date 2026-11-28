@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
-from app.schemas import CheckCode, CheckResult, Invoice, Party, Severity
+from app.schemas import CheckCode, CheckResult, Invoice, Party, Severity, VatCategory
 from app.validation.identifiers import (
     french_vat_key,
     normalize_identifier,
@@ -147,15 +147,43 @@ def check_vat_calc(invoice: Invoice, context: CheckContext) -> list[CheckResult]
 # --- VAT_RATE ------------------------------------------------------------------------
 
 
+# EN 16931 business rules: standard rate must be > 0 (BR-S-05); these categories must
+# have a 0 rate (BR-Z-05, BR-E-05, BR-AE-05, BR-IC-05, BR-G-05).
+# TO VERIFY: rule numbers against the EN 16931-1 text.
+_ZERO_RATE_CATEGORIES = frozenset(
+    {
+        VatCategory.ZERO_RATED,
+        VatCategory.EXEMPT,
+        VatCategory.REVERSE_CHARGE,
+        VatCategory.INTRA_EU_SUPPLY,
+        VatCategory.EXPORT,
+    }
+)
+
+
 def check_vat_rate(invoice: Invoice, context: CheckContext) -> list[CheckResult]:
+    code = CheckCode.VAT_RATE
     results = []
     for i, line in enumerate(invoice.lines, start=1):
-        if line.vat_rate is not None and line.vat_rate not in PLAUSIBLE_VAT_RATES:
+        rate, category = line.vat_rate, line.vat_category
+        if rate is not None and rate not in PLAUSIBLE_VAT_RATES:
             results.append(
                 _result(
-                    CheckCode.VAT_RATE,
+                    code,
                     Severity.WARNING,
-                    f"line {i}: rate {line.vat_rate}% is unusual for metropolitan France",
+                    f"line {i}: rate {rate}% is unusual for metropolitan France",
+                )
+            )
+        if rate is None or category is None:
+            continue
+        if category == VatCategory.STANDARD and rate == 0:
+            results.append(_result(code, Severity.BLOCKING, f"line {i}: category S with a 0% rate"))
+        elif category in _ZERO_RATE_CATEGORIES and rate != 0:
+            results.append(
+                _result(
+                    code,
+                    Severity.BLOCKING,
+                    f"line {i}: category {category.value} must have a 0% rate, not {rate}%",
                 )
             )
     return results
@@ -243,39 +271,69 @@ def check_vat_number(invoice: Invoice, context: CheckContext) -> list[CheckResul
 
 # --- MANDATORY -----------------------------------------------------------------------
 
-# TO VERIFY: list based on CGI annexe II art. 242 nonies A and Code de commerce L441-9
-# and R123-237. The official pages could not be fetched when this was written.
-# Not modelled: dates of supply, discounts, exemption wording, late-payment penalties,
-# the 150 EUR HT simplification. See docs/open_questions.md.
-_REQUIRED_HEADER: tuple[tuple[str, Callable[[Invoice], object]], ...] = (
-    ("number", lambda i: i.number),
-    ("issue_date", lambda i: i.issue_date),
-    ("due_date", lambda i: i.due_date),
-    ("currency", lambda i: i.currency),
-    ("supplier.name", lambda i: i.supplier.name),
-    ("supplier.address", lambda i: i.supplier.address),
-    ("supplier.siren", lambda i: i.supplier.siren),
+# Tax mentions, verified against BOI-TVA-DECLA-30-20-20-10 (in force, valid from
+# 2013-10-18), which comments CGI ann. II art. 242 nonies A, I. Paragraph numbers in comments.
+_TAX_HEADER: tuple[tuple[str, Callable[[Invoice], object]], ...] = (
+    ("number", lambda i: i.number),  # §70, 7°
+    ("issue_date", lambda i: i.issue_date),  # §140, 6°
+    ("supplier.name", lambda i: i.supplier.name),  # §10, 1°
+    ("supplier.address", lambda i: i.supplier.address),  # §10, 1°
+    # §30, 2°. §40: a taxpayer with no VAT number (only exempt operations) is excused.
+    # Not modelled: such suppliers are rare in purchases and go to review anyway.
     ("supplier.vat_number", lambda i: i.supplier.vat_number),
-    ("buyer.name", lambda i: i.buyer.name),
-    ("buyer.address", lambda i: i.buyer.address),
-    ("total_net", lambda i: i.total_net),
-    ("total_vat", lambda i: i.total_vat),
+    ("buyer.name", lambda i: i.buyer.name),  # §10, 1°
+    ("buyer.address", lambda i: i.buyer.address),  # §10, 1°
+    ("total_net", lambda i: i.total_net),  # §300, 11°: total HT per rate
+    ("total_vat", lambda i: i.total_vat),  # §300, 11°: VAT to pay
+)
+# §180 quantity, §190 precise description, §210 unit price HT, §260 rate (8°).
+_TAX_LINE = ("description", "quantity", "unit_price", "vat_rate")
+
+# Commercial-law mentions, not covered by the BOI above.
+# TO VERIFY: Code de commerce L441-9 (payment date) and R123-237 (SIREN) on Légifrance.
+_COMMERCIAL_HEADER: tuple[tuple[str, Callable[[Invoice], object]], ...] = (
+    ("due_date", lambda i: i.due_date),
+    ("supplier.siren", lambda i: i.supplier.siren),
+)
+
+# Not legal mentions, but the pipeline cannot build an entry without them.
+_PIPELINE_HEADER: tuple[tuple[str, Callable[[Invoice], object]], ...] = (
+    ("currency", lambda i: i.currency),
     ("total_gross", lambda i: i.total_gross),
 )
-_REQUIRED_LINE = ("description", "quantity", "unit_price", "net_amount", "vat_rate")
+_PIPELINE_LINE = ("net_amount",)
+
+# Not modelled yet (see docs/open_questions.md): date of the operation when it differs
+# from the invoice date (§160), discounts (§240, §480), exemption reference (§490),
+# "Autoliquidation" mention (§520), the 150 EUR HT simplification
+# (BOI-TVA-DECLA-30-20-20-20), and the mentions added by the e-invoicing reform.
+
+
+def _missing(
+    invoice: Invoice,
+    header: tuple[tuple[str, Callable[[Invoice], object]], ...],
+    line_fields: tuple[str, ...],
+) -> list[str]:
+    missing = [name for name, get in header if get(invoice) in (None, "")]
+    for i, line in enumerate(invoice.lines, start=1):
+        missing += [f"lines[{i}].{f}" for f in line_fields if getattr(line, f) in (None, "")]
+    return missing
 
 
 def check_mandatory(invoice: Invoice, context: CheckContext) -> list[CheckResult]:
     code = CheckCode.MANDATORY
-    missing = [name for name, get in _REQUIRED_HEADER if get(invoice) in (None, "")]
+    groups = (
+        ("tax mentions (BOI-TVA-DECLA-30-20-20-10)", _missing(invoice, _TAX_HEADER, _TAX_LINE)),
+        ("commercial mentions", _missing(invoice, _COMMERCIAL_HEADER, ())),
+        ("data needed for the entry", _missing(invoice, _PIPELINE_HEADER, _PIPELINE_LINE)),
+    )
+    results = [
+        _result(code, Severity.BLOCKING, f"missing {label}: {', '.join(fields)}")
+        for label, fields in groups
+        if fields
+    ]
     if not invoice.lines:
-        missing.append("lines")
-    for i, line in enumerate(invoice.lines, start=1):
-        missing += [f"lines[{i}].{f}" for f in _REQUIRED_LINE if getattr(line, f) in (None, "")]
-
-    results = []
-    if missing:
-        results.append(_result(code, Severity.BLOCKING, f"missing: {', '.join(missing)}"))
+        results.append(_result(code, Severity.BLOCKING, "missing: lines"))
     if not invoice.buyer.siren:
         # TO VERIFY: the buyer SIREN becomes mandatory with the e-invoicing reform
         # (from 1 Sept 2026 or 2027 depending on the supplier's size). Warn for now.

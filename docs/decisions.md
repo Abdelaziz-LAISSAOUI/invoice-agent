@@ -55,3 +55,12 @@ Each error scenario states the issues it must cause. The test then runs the real
 
 ## M1-10. Dataset is regenerated, not byte-reproducible
 The seed fixes the content, but `factur-x` writes a timestamp into each PDF, so file hashes change on every run. Labels store the hash of the file written next to them, so they stay consistent. CI regenerates and compares labels without hashes.
+
+## M1-11. Each line carries a VAT category (UNTDID 5305 codes)
+Decided by the agent at the developer's request. `InvoiceLine.vat_category` uses the EN 16931 / Factur-X codes: S, Z, E, AE (reverse charge), K (intra-EU supply), G (export), O (out of scope).
+Why: a 0 % rate alone does not say *why* there is no VAT, and the reason changes both the required invoice mentions (exemption reference, BOFiP §490; "Autoliquidation", §520) and the journal entry (reverse charge books deductible and due VAT, CLAUDE.md section 9). Factur-X already carries the code (BT-151), so no information is invented. Reusing a standard code list avoids our own vocabulary. The field is optional because text PDFs and scans often do not state it.
+VAT_RATE now also blocks inconsistent pairs (S with 0 %, AE/E/K/Z/G with a non-zero rate), following EN 16931 rules BR-x-05.
+Not done yet: exemption reason text (BT-120) and a per-rate VAT breakdown. BOFiP §300 makes "total HT and VAT per rate" a mandatory mention, which supports adding the breakdown in M2 (see M1-4).
+
+## M1-12. MANDATORY is split by legal source
+Tax mentions are checked against BOI-TVA-DECLA-30-20-20-10 (read from the BOFiP open-data set `bofip-vigueur` on data.economie.gouv.fr; valid from 2013-10-18), with the paragraph number next to each field. Due date and supplier SIREN come from the Code de commerce and stay `TO VERIFY`. Currency, gross total and line net amount are not legal mentions but the entry builder needs them. Each group is a separate result, so the reviewer sees which rule was broken.
