@@ -28,7 +28,8 @@ class VatTreatment(StrEnum):
 
 
 class Citation(BaseModel):
-    """A passage from an official source. Filled by RAG in milestone 3."""
+    """A passage from an official source, built by code from a retrieved chunk
+    (app/rag/citations.py): the model only chooses the chunk and the quote."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -37,6 +38,7 @@ class Citation(BaseModel):
     url: str
     publication_date: str
     quoted_passage: str
+    paragraph: str | None = None  # BOFiP paragraph number ("§ 10")
 
 
 class ReviewReason(StrEnum):

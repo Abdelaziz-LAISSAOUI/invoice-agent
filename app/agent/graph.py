@@ -34,11 +34,14 @@ from app.agent.prompts import (
     invoice_for_prompt,
 )
 from app.agent.routing import RoutingInput, review_reasons
-from app.agent.tools import HistoryItem, ToolContext, as_tool_specs
+from app.agent.tools import HistoryItem, ToolContext, as_tool_specs, retrieved_passages
 from app.core.llm import LLMClient, LLMError, ToolCallRecord, Usage
 from app.ingestion.extract import ExtractionOutcome, extract_invoice
+from app.rag.citations import CitationClaim, check_claims
+from app.rag.service import TaxSearch, no_tax_search
 from app.schemas import (
     CheckResult,
+    Citation,
     Invoice,
     InvoiceStatus,
     Proposal,
@@ -59,6 +62,10 @@ class LineChoice(BaseModel):
 class AccountChoice(BaseModel):
     lines: list[LineChoice]
     justification: str
+    citations: list[CitationClaim] = Field(
+        default_factory=list,
+        description="Passages returned by search_tax_rules that support the VAT treatment",
+    )
 
 
 @dataclass(frozen=True)
@@ -72,6 +79,7 @@ class AgentDeps:
     known_invoices: Callable[[], Sequence[KnownInvoice]]
     today: Callable[[], date]
     gross_threshold: Decimal
+    tax_search: TaxSearch = no_tax_search
 
 
 class AgentState(TypedDict, total=False):
@@ -109,11 +117,40 @@ def supplier_key(invoice: Invoice) -> str | None:
     return invoice.supplier.siren or invoice.supplier.vat_number
 
 
+def checked_citations(
+    choice: AccountChoice | None, records: Sequence[ToolCallRecord], invoice_date: date | None
+) -> tuple[list[tuple[Citation, bool]], list[str]]:
+    """Check the model's citation claims against what search_tax_rules returned.
+
+    Returns each accepted citation with whether it supports the treatment (its version
+    was in force at the invoice date), and notes for the reviewer about the rest.
+    """
+    if choice is None or not choice.citations:
+        return [], []
+    passages = retrieved_passages(records)
+    accepted, rejected = check_claims(
+        choice.citations, {cid: p.to_chunk() for cid, p in passages.items()}
+    )
+    notes = [f"citation of {r.claim.chunk_id} dropped: {r.reason}" for r in rejected]
+    out = []
+    for citation in accepted:
+        version = date.fromisoformat(citation.publication_date)
+        in_force = invoice_date is None or version <= invoice_date
+        if not in_force:
+            notes.append(
+                f"{citation.document_id}: this version applies from {version}, after the "
+                "invoice date; the earlier version is not indexed"
+            )
+        out.append((citation, in_force))
+    return out, notes
+
+
 def build_graph(deps: AgentDeps) -> Any:
     tool_ctx = ToolContext(
         chart=deps.chart,
         supplier_history=deps.supplier_history,
         client_profiles=deps.client_profiles,
+        tax_search=deps.tax_search,
     )
     tools = as_tool_specs(tool_ctx)
 
@@ -230,6 +267,9 @@ def build_graph(deps: AgentDeps) -> Any:
         )
         treatment = entry.treatment if entry else (vat_treatment(invoice) if invoice else None)
         out_of_scope = list(state.get("out_of_scope", []))
+        citations, citation_notes = checked_citations(
+            choice, state.get("tool_calls", []), invoice.issue_date if invoice else None
+        )
         if state.get("choice_error"):
             out_of_scope.append(f"no valid account choice: {state['choice_error']}")
         if state.get("model_error") and choice is None:
@@ -245,7 +285,7 @@ def build_graph(deps: AgentDeps) -> Any:
                 history=state.get("history", []),
                 proposed_accounts=accounts,
                 treatment=treatment,
-                has_citations=False,  # citations come with RAG in milestone 3
+                has_citations=any(supporting for _, supporting in citations),
                 entry_built=entry is not None,
                 out_of_scope=out_of_scope,
                 gross_threshold=deps.gross_threshold,
@@ -256,9 +296,11 @@ def build_graph(deps: AgentDeps) -> Any:
             line_accounts=accounts,
             vat_treatment=treatment or VatTreatment.UNSUPPORTED,
             justification=choice.justification if choice else "",
-            citations=[],
+            citations=[c for c, _ in citations],
             review_reasons=sorted({reason for reason, _ in reasons}),
-            review_details=[detail for _, detail in reasons] + (entry.notes if entry else []),
+            review_details=[detail for _, detail in reasons]
+            + (entry.notes if entry else [])
+            + citation_notes,
         )
         status = InvoiceStatus.NEEDS_REVIEW if reasons else InvoiceStatus.AUTO_APPROVED
         return {"proposal": proposal, "status": status}

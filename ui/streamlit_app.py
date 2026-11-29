@@ -176,6 +176,20 @@ def show_entry(proposal: dict[str, Any]) -> None:
     st.caption(f"Total debit {money(debit)} = total credit {money(credit)} (computed in Python)")
 
 
+def show_citations(citations: list[dict[str, Any]]) -> None:
+    """Quotes checked by code against the retrieved passage (app/rag/citations.py)."""
+    if not citations:
+        return
+    st.markdown("**Sources** (quotes checked against the retrieved text)")
+    for c in citations:
+        paragraph = f" § {c['paragraph']}" if c.get("paragraph") else ""
+        st.markdown(
+            f"> {c['quoted_passage']}\n\n"
+            f"[{c['document_id']}{paragraph}]({c['url']}) — {c['source']}, "
+            f"version du {c['publication_date']}"
+        )
+
+
 def review_form(detail: dict[str, Any], accounts: list[dict[str, str]]) -> None:
     invoice = detail["invoice"]
     if not invoice:
@@ -264,6 +278,7 @@ def show_detail() -> None:
         show_entry(proposal)
         if proposal.get("justification"):
             st.markdown(f"**Model's justification:** {proposal['justification']}")
+        show_citations(proposal.get("citations") or [])
         checks = [c for c in detail["checks"] if c["severity"] != "info"]
         st.subheader("Deterministic checks")
         if checks:
@@ -324,7 +339,10 @@ deterministic checks (totals, VAT per rate, SIREN/SIRET, VAT number key, mandato
 mentions, duplicates, dates, buyer), proposes a balanced journal entry with accounts from
 the Plan comptable général, and sends doubtful cases to a person. Every decision is logged.
 
-- Model: Gemini (`gemini-3.5-flash-lite`) for extraction and account choice only.
+- Model: Gemini (`gemini-3.5-flash-lite`) for extraction, account choice and VAT
+  justification. Citations come from **BOFiP-Impôts** (DGFiP, open data, Licence Ouverte
+  v2.0); each quote is checked in code against the retrieved passage, and its version
+  date is shown.
 - Amounts, checks, balancing and routing: plain Python.
 - "Auto-approved" only marks a status. Nothing is posted to any accounting software.
 - **Demo with synthetic data. Not tax or accounting advice.**

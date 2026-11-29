@@ -17,6 +17,8 @@ from app.agent.prompts import PROPOSE_PROMPT_VERSION
 from app.core.config import Settings
 from app.core.llm import LLMClient
 from app.ingestion.detect import mime_type_of
+from app.rag.embed import Embedder
+from app.rag.service import make_tax_search, no_tax_search
 from app.review import repository
 from app.review.models import AuditEventRow, DocumentRow, InvoiceRow, LLMCallRow
 from app.schemas import Invoice, InvoiceStatus, Proposal
@@ -35,6 +37,7 @@ def make_deps(
     llm: LLMClient,
     settings: Settings,
     today: Callable[[], date] = date.today,
+    embedder: Embedder | None = None,
 ) -> AgentDeps:
     profiles = load_client_profiles()
     profile = profiles[settings.client_id]
@@ -50,6 +53,7 @@ def make_deps(
         known_invoices=lambda: repository.known_invoices(session),
         today=today,
         gross_threshold=settings.review_gross_threshold,
+        tax_search=make_tax_search(session.connection(), embedder) if embedder else no_tax_search,
     )
 
 
@@ -77,9 +81,14 @@ def _audit(
 
 
 def process_upload(
-    session: Session, llm: LLMClient, settings: Settings, filename: str, data: bytes
+    session: Session,
+    llm: LLMClient,
+    settings: Settings,
+    filename: str,
+    data: bytes,
+    embedder: Embedder | None = None,
 ) -> InvoiceRow:
-    row, _ = process_upload_with_state(session, llm, settings, filename, data)
+    row, _ = process_upload_with_state(session, llm, settings, filename, data, embedder=embedder)
     return row
 
 
@@ -90,9 +99,12 @@ def process_upload_with_state(
     filename: str,
     data: bytes,
     today: Callable[[], date] = date.today,
+    embedder: Embedder | None = None,
 ) -> tuple[InvoiceRow, AgentState]:
-    """Run the pipeline and store everything. Also returns the state (used by evals)."""
-    state: AgentState = run_pipeline(make_deps(session, llm, settings, today), data)
+    """Run the pipeline and store everything. Also returns the state (used by evals).
+
+    Without an embedder, search_tax_rules answers that no tax source is indexed."""
+    state: AgentState = run_pipeline(make_deps(session, llm, settings, today, embedder), data)
     extraction = state["extraction"]
     invoice: Invoice | None = state.get("invoice")
     proposal: Proposal = state["proposal"]

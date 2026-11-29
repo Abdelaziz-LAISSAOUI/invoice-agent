@@ -17,6 +17,14 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-3.5-flash-lite"
     gemini_embedding_model: str = "gemini-embedding-001"
+    # Fixed before indexing (decisions M3-3): changing it means re-embedding everything
+    # and a migration, since the column is vector(768).
+    gemini_embedding_dim: int = 768
+    # Cache of query vectors (development). Empty = no cache. Document vectors for the
+    # index have their own cache, used only by `python -m app.rag.build`.
+    embedding_cache_path: str = ".cache/query_embeddings.jsonl"
+    # Committed query vectors (evaluation questions, demo samples), read only.
+    embedding_readonly_cache_path: str = "data/rag/query_embeddings.jsonl"
     # "minimal" by default (CLAUDE.md section 3). Raise only if the evaluation shows a gain.
     gemini_thinking_level: str = "minimal"
     llm_timeout_seconds: float = 60

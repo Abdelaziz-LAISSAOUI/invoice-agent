@@ -11,7 +11,8 @@ ENV UV_COMPILE_BYTECODE=1 \
     PATH="/opt/venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     API_URL=http://127.0.0.1:8000 \
-    LLM_CACHE_DIR=""
+    LLM_CACHE_DIR="" \
+    EMBEDDING_CACHE_PATH=""
 
 WORKDIR /srv
 COPY pyproject.toml uv.lock ./

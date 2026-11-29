@@ -4,8 +4,11 @@
     uv run python -m evals.record_demo --check   # replay only: fails on any missing answer
 
 The samples (data/synthetic/demo_samples.json) are processed in order against a fresh
-SQLite database seeded with the demo supplier history, which is the state of a newly
-deployed app. Answers go to data/demo_cache, which the app reads but never writes.
+database seeded with the demo supplier history and with the tax-source index loaded,
+which is the state of a newly deployed app. It must be PostgreSQL (the index needs
+pgvector): set TEST_DATABASE_URL, whose invoice tables are emptied first. Answers go to
+data/demo_cache and query vectors to data/rag/query_embeddings.jsonl; the app reads both
+but never writes them.
 
 Recording is all or nothing: answers are written to a temporary folder and replace the
 old ones only if every model call succeeded, so a quota error never leaves a partial
@@ -14,6 +17,7 @@ cache behind.
 
 import argparse
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -22,12 +26,17 @@ from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 
+from alembic import command
+from alembic.config import Config
 from pydantic import BaseModel
-from sqlalchemy import create_engine
+from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.core.config import Settings, get_settings
 from app.core.llm import GeminiClient, LLMClient, LLMError, LLMResult, Part, SchemaError, ToolSpec
+from app.rag import snapshot
+from app.rag.embed import Embedder, GeminiEmbedder
+from app.rag.store import load_index
 from app.review.models import Base
 from app.review.seed import seed_supplier_history
 from app.review.service import process_upload_with_state
@@ -35,6 +44,7 @@ from app.review.service import process_upload_with_state
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data" / "synthetic"
 DEMO_CACHE = ROOT / "data" / "demo_cache"
+QUERY_VECTORS = ROOT / "data" / "rag" / "query_embeddings.jsonl"
 
 
 class FailureLog:
@@ -83,12 +93,25 @@ def demo_samples() -> list[str]:
     return [s["file"] for s in listed]
 
 
-def process_samples(llm: LLMClient, pause: float = 0) -> list[tuple[str, str]]:
+def fresh_database(url: str) -> Engine:
+    """Migrations, empty invoice tables, index snapshot loaded: a newly deployed app."""
+    os.environ["DATABASE_URL"] = url
+    get_settings.cache_clear()
+    command.upgrade(Config(str(ROOT / "alembic.ini")), "head")
+    engine = create_engine(url)
+    Base.metadata.drop_all(engine)
+    Base.metadata.create_all(engine)
+    chunks, vectors, manifest = snapshot.load()
+    load_index(engine, chunks, vectors, manifest["version"])
+    return engine
+
+
+def process_samples(
+    llm: LLMClient, embedder: Embedder, engine: Engine, pause: float = 0
+) -> list[tuple[str, str]]:
     """Run every sample through the real pipeline; return (file, status) pairs."""
     manifest = json.loads((DATA / "manifest.json").read_text())
     today = date.fromisoformat(manifest["reference_date"])
-    engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine)
     session = sessionmaker(bind=engine, expire_on_commit=False)()
     seed_supplier_history(session)
     settings = Settings(_env_file=None)
@@ -97,8 +120,11 @@ def process_samples(llm: LLMClient, pause: float = 0) -> list[tuple[str, str]]:
         if pause and i:
             time.sleep(pause)
         data = (DATA / "invoices" / name).read_bytes()
-        row, _ = process_upload_with_state(session, llm, settings, name, data, lambda: today)
+        row, _ = process_upload_with_state(
+            session, llm, settings, name, data, lambda: today, embedder=embedder
+        )
         results.append((name, row.status))
+    session.close()
     return results
 
 
@@ -117,19 +143,37 @@ def make_client(cache_dir: Path, replay: bool) -> GeminiClient:
     )
 
 
+def make_embedder(replay: bool) -> GeminiEmbedder:
+    env = get_settings()
+    key = env.gemini_api_key.get_secret_value() if env.gemini_api_key else None
+    return GeminiEmbedder(
+        api_key=None if replay else key,
+        model=env.gemini_embedding_model,
+        dim=env.gemini_embedding_dim,
+        cache_path=None if replay else QUERY_VECTORS,
+        readonly_cache_paths=[QUERY_VECTORS],
+        replay_only=replay,
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--check", action="store_true", help="replay only, no API calls")
     parser.add_argument("--pause", type=float, default=5.0, help="seconds between samples")
     args = parser.parse_args()
+    url = os.environ.get("TEST_DATABASE_URL", "")
+    if not url.startswith("postgresql"):
+        print("Set TEST_DATABASE_URL to a PostgreSQL database (it is emptied).", file=sys.stderr)
+        return 2
+    engine = fresh_database(url)
 
     if args.check:
         llm = FailureLog(make_client(DEMO_CACHE, replay=True))
-        results = process_samples(llm)
+        results = process_samples(llm, make_embedder(replay=True), engine)
     else:
         tmp = Path(tempfile.mkdtemp(prefix="demo_cache_"))
         llm = FailureLog(make_client(tmp, replay=False))
-        results = process_samples(llm, pause=args.pause)
+        results = process_samples(llm, make_embedder(replay=False), engine, pause=args.pause)
         if not llm.failures:
             for old in DEMO_CACHE.glob("*.json"):
                 old.unlink()
