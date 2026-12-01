@@ -9,3 +9,6 @@ __pycache__/
 *.pdf
 !data/synthetic/**/*.pdf
 .cache/
+
+# Replay check of the RAG evaluation (the live report is evals/reports/rag.*)
+evals/reports/rag_replay.*

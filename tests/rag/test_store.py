@@ -18,7 +18,7 @@ from sqlalchemy import Engine, create_engine, text
 
 from app.rag.chunking import Chunk
 from app.rag.embed import HashEmbedder
-from app.rag.store import fetch_chunks, load_index, rrf, search, text_search
+from app.rag.store import DEFAULT_MODE, fetch_chunks, load_index, rrf, search, text_search
 
 ROOT = Path(__file__).parents[2]
 
@@ -122,7 +122,9 @@ def test_full_text_ors_the_words_of_a_question(engine: Engine) -> None:
 @pg
 def test_hybrid_search_returns_ranked_hits_with_both_ranks(engine: Engine) -> None:
     with engine.connect() as conn:
-        hits = search(conn, HashEmbedder(), "autoliquide prestations de services", k=2)
+        hits = search(
+            conn, HashEmbedder(), "autoliquide prestations de services", k=2, mode="hybrid"
+        )
     assert hits[0].chunk.chunk_id == "BOI-TVA-DECLA-10-10-20 §50"
     assert hits[0].text_rank == 1 and hits[0].vector_rank == 1
     assert len(hits) == 2
@@ -137,6 +139,14 @@ def test_modes_for_the_evaluation(engine: Engine) -> None:
     assert all(h.vector_rank is None for h in text_only)
     assert all(h.text_rank is None for h in vector_only)
     assert len(vector_only) == 3  # vectors always return neighbours, words may not
+
+
+@pg
+def test_default_mode_is_vector_only(engine: Engine) -> None:
+    with engine.connect() as conn:
+        hits = search(conn, HashEmbedder(), "autoliquide prestations de services", k=3)
+    assert DEFAULT_MODE == "vector"
+    assert hits and all(h.text_rank is None for h in hits)
 
 
 @pg

@@ -1,0 +1,2282 @@
+{
+ "dataset": "evals/datasets/tax_questions.jsonl",
+ "labels_reviewed_by_a_person": false,
+ "k": 5,
+ "retrieval_mode": "vector",
+ "answer_prompt": "tax-answer-v1",
+ "judge_prompt": "tax-judge-v1",
+ "replay": false,
+ "overall": {
+  "questions": 56,
+  "answerable": 52,
+  "retrieval": {
+   "text": {
+    "hit@5": 0.423,
+    "recall@5": 0.38,
+    "rr@5": 0.291
+   },
+   "vector": {
+    "hit@5": 0.846,
+    "recall@5": 0.774,
+    "rr@5": 0.582
+   },
+   "hybrid": {
+    "hit@5": 0.654,
+    "recall@5": 0.556,
+    "rr@5": 0.451
+   }
+  },
+  "answers": {
+   "answered": 56,
+   "errors": 0,
+   "citation_validity": 0.982,
+   "citation_claims": 57,
+   "supported_with_valid_citation": 1.0,
+   "correct_answerable": 0.865,
+   "abstained_unanswerable": 1.0,
+   "tokens_in_mean": 1695.107,
+   "tokens_out_mean": 164.036,
+   "latency_measured": 56,
+   "latency_ms_p50": 1118,
+   "latency_ms_p95": 5011
+  }
+ },
+ "by_split": {
+  "dev": {
+   "questions": 38,
+   "answerable": 35,
+   "retrieval": {
+    "text": {
+     "hit@5": 0.457,
+     "recall@5": 0.433,
+     "rr@5": 0.322
+    },
+    "vector": {
+     "hit@5": 0.857,
+     "recall@5": 0.781,
+     "rr@5": 0.569
+    },
+    "hybrid": {
+     "hit@5": 0.657,
+     "recall@5": 0.552,
+     "rr@5": 0.434
+    }
+   },
+   "answers": {
+    "answered": 38,
+    "errors": 0,
+    "citation_validity": 1.0,
+    "citation_claims": 38,
+    "supported_with_valid_citation": 1.0,
+    "correct_answerable": 0.886,
+    "abstained_unanswerable": 1.0,
+    "tokens_in_mean": 1653.158,
+    "tokens_out_mean": 158.447,
+    "latency_measured": 38,
+    "latency_ms_p50": 1108,
+    "latency_ms_p95": 3947
+   }
+  },
+  "heldout": {
+   "questions": 18,
+   "answerable": 17,
+   "retrieval": {
+    "text": {
+     "hit@5": 0.353,
+     "recall@5": 0.27,
+     "rr@5": 0.225
+    },
+    "vector": {
+     "hit@5": 0.824,
+     "recall@5": 0.76,
+     "rr@5": 0.61
+    },
+    "hybrid": {
+     "hit@5": 0.647,
+     "recall@5": 0.564,
+     "rr@5": 0.487
+    }
+   },
+   "answers": {
+    "answered": 18,
+    "errors": 0,
+    "citation_validity": 0.947,
+    "citation_claims": 19,
+    "supported_with_valid_citation": 1.0,
+    "correct_answerable": 0.824,
+    "abstained_unanswerable": 1.0,
+    "tokens_in_mean": 1783.667,
+    "tokens_out_mean": 175.833,
+    "latency_measured": 18,
+    "latency_ms_p50": 1125,
+    "latency_ms_p95": 8794
+   }
+  }
+ },
+ "rows": [
+  {
+   "id": "q01",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 0.3333333333333333,
+     "rr": 0.25
+    }
+   },
+   "top5": [
+    "BOI-TVA-LIQ-20-10 §10",
+    "BOI-TVA-LIQ-20-10 §1",
+    "BOI-TVA-LIQ-30-20-90-20 §300",
+    "BOI-TVA-LIQ-10 §10",
+    "BOI-TVA-LIQ-10 §20"
+   ],
+   "latency_ms": 1106,
+   "supported": true,
+   "answer": "Le mobilier relève du taux normal de la TVA en tant que produit manufacturé ne bénéficiant d'aucun taux réduit.",
+   "citations": [
+    "BOI-TVA-LIQ-20-10 §10",
+    "BOI-TVA-LIQ-10 §10"
+   ],
+   "rejected": [],
+   "tokens_in": 1352,
+   "tokens_out": 202,
+   "correct": true,
+   "judge_reason": "L'réponse indique correctement que le mobilier de bureau est soumis au taux normal de la TVA, ce qui correspond exactement à la référence."
+  },
+  {
+   "id": "q02",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.25
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.25
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.3333333333333333
+    }
+   },
+   "top5": [
+    "BOI-TVA-LIQ-30-20-10-20 §133",
+    "BOI-TVA-LIQ-30-20-10-20 §60",
+    "BOI-TVA-LIQ-30-20-10-20 §50",
+    "BOI-TVA-LIQ-30-20-10-20 §10",
+    "BOI-TVA-LIQ-30-20-10-20 §1"
+   ],
+   "latency_ms": 902,
+   "supported": true,
+   "answer": "Les repas pris sur place dans les restaurants bénéficient du taux réduit de TVA de 10 %, à l'exclusion des boissons alcooliques qui relèvent du taux normal.",
+   "citations": [
+    "BOI-TVA-LIQ-30-20-10-20 §60",
+    "BOI-TVA-LIQ-30-20-10-20 §50"
+   ],
+   "rejected": [],
+   "tokens_in": 981,
+   "tokens_out": 256,
+   "correct": true,
+   "judge_reason": "L'réponse indique correctement le taux de 10 % pour les repas sur place et précise l'exclusion des boissons alcooliques, ce qui correspond exactement à la référence."
+  },
+  {
+   "id": "q03",
+   "split": "heldout",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 1.0,
+     "recall": 0.5,
+     "rr": 1.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 0.5,
+     "rr": 0.5
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 0.5,
+     "rr": 1.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-LIQ-30-20-10-20 §50",
+    "BOI-TVA-LIQ-30-20-10-20 §10",
+    "BOI-TVA-LIQ-30-20-10-20 §70",
+    "BOI-TVA-LIQ-30-10-10 §140",
+    "BOI-TVA-LIQ-30-20-10-20 §80"
+   ],
+   "latency_ms": 1125,
+   "supported": true,
+   "answer": "Non, les ventes à consommer sur place relatives aux boissons alcooliques sont exclues du taux réduit de 10 % et relèvent du taux normal.",
+   "citations": [
+    "BOI-TVA-LIQ-30-20-10-20 §50"
+   ],
+   "rejected": [],
+   "tokens_in": 2145,
+   "tokens_out": 154,
+   "correct": true,
+   "judge_reason": "L'answer donne la même réponse que la référence : les boissons alcooliques sont exclues du taux de 10 % et relèvent du taux normal."
+  },
+  {
+   "id": "q04",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.3333333333333333
+    },
+    "hybrid": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-LIQ-30-20-10-10 §40",
+    "BOI-TVA-LIQ-30-20-10-30 §190",
+    "BOI-TVA-LIQ-30-20-10-10 §10",
+    "BOI-TVA-LIQ-30-20-10-10 §20",
+    "BOI-TVA-LIQ-30-20-10-30 §1"
+   ],
+   "latency_ms": 724,
+   "supported": false,
+   "answer": "Les sources fournies ne couvrent pas la question du taux de TVA applicable spécifiquement à une nuit d'hôtel lors d'un déplacement professionnel.",
+   "citations": [],
+   "rejected": [],
+   "tokens_in": 1584,
+   "tokens_out": 53,
+   "correct": false,
+   "judge_reason": "abstained"
+  },
+  {
+   "id": "q05",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 0.5,
+     "rr": 1.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-LIQ-30-20-60 §10",
+    "BOI-TVA-LIQ-30-20-60 §220",
+    "BOI-TVA-LIQ-30-20-60 §40",
+    "BOI-TVA-LIQ-30-20-60 §20",
+    "BOI-TVA-LIQ-30-20-60 §1"
+   ],
+   "latency_ms": 951,
+   "supported": true,
+   "answer": "Oui, les transports de personnes réalisés par les exploitants de taxis sont soumis au taux réduit de la TVA.",
+   "citations": [
+    "BOI-TVA-LIQ-30-20-60 §10"
+   ],
+   "rejected": [],
+   "tokens_in": 1379,
+   "tokens_out": 112,
+   "correct": true,
+   "judge_reason": "The answer correctly states that taxi transport is subject to the reduced VAT rate, which matches the reference."
+  },
+  {
+   "id": "q06",
+   "split": "heldout",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.5
+    }
+   },
+   "top5": [
+    "BOI-TVA-LIQ-30-10-10 §1",
+    "BOI-TVA-LIQ-30-10-10 §30",
+    "BOI-TVA-LIQ-30-10-10 §10",
+    "BOI-TVA-LIQ-30-10-10 §330",
+    "BOI-TVA-LIQ-30-10-20 §1"
+   ],
+   "latency_ms": 1415,
+   "supported": true,
+   "answer": "Les livraisons de denrées alimentaires destinées à la consommation humaine relèvent en principe du taux réduit de 5,5 % de la TVA, sous réserve de certaines exceptions comme les produits de confiserie, les chocolats, ou encore les ventes de produits alimentaires préparés en vue d'une consommation immédiate qui sont soumis au taux de 10 %.",
+   "citations": [
+    "BOI-TVA-LIQ-30-10-10 §1",
+    "BOI-TVA-LIQ-30-10-10 §1"
+   ],
+   "rejected": [],
+   "tokens_in": 2267,
+   "tokens_out": 352,
+   "correct": true,
+   "judge_reason": "The answer correctly states that the standard rate for food is 5.5% and mentions the exceptions, perfectly matching the reference."
+  },
+  {
+   "id": "q07",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 0.5,
+     "rr": 1.0
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 0.5,
+     "rr": 0.2
+    }
+   },
+   "top5": [
+    "BOI-TVA-LIQ-30-10-40 §1",
+    "BOI-TVA-LIQ-30-10-40 §110",
+    "BOI-TVA-LIQ-30-10-40 §100",
+    "BOI-TVA-LIQ-30-10-40 §140",
+    "BOI-TVA-LIQ-30-10-40 §180"
+   ],
+   "latency_ms": 999,
+   "supported": true,
+   "answer": "Bénéficient du taux réduit de la TVA de 5,5 % les livraisons et les locations portant sur les livres fournis sur tout type de support physique et par téléchargement, y compris les livres audio.",
+   "citations": [
+    "BOI-TVA-LIQ-30-10-40 §1"
+   ],
+   "rejected": [],
+   "tokens_in": 1776,
+   "tokens_out": 155,
+   "correct": true,
+   "judge_reason": "L'réponse indique correctement que le taux de TVA applicable est le taux réduit de 5,5 % et apporte des précisions exactes sur les supports concernés."
+  },
+  {
+   "id": "q08",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-LIQ-10 §1",
+    "BOI-TVA-LIQ §10",
+    "BOI-TVA-LIQ-40 §1",
+    "BOI-TVA-LIQ-10 §60",
+    "BOI-TVA-LIQ-20 §1"
+   ],
+   "latency_ms": 872,
+   "supported": true,
+   "answer": "Il existe cinq taux principaux de taxe sur la valeur ajoutée (TVA), à savoir le taux normal, les deux taux réduits, le taux particulier et le taux zéro.",
+   "citations": [
+    "BOI-TVA-LIQ-10 §1"
+   ],
+   "rejected": [],
+   "tokens_in": 1184,
+   "tokens_out": 179,
+   "correct": true,
+   "judge_reason": "La réponse indique correctement l'existence de cinq taux de TVA en les énumérant de la même manière que la référence."
+  },
+  {
+   "id": "q09",
+   "split": "heldout",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.5
+    },
+    "hybrid": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-CHAMP-10-10-40-20 §200",
+    "BOI-TVA-LIQ-10 §30",
+    "BOI-TVA-CHAMP-20-30 §40",
+    "BOI-TVA-CHAMP-10-10-40-20 §190",
+    "BOI-TVA-CHAMP-10-10-40-20 §350"
+   ],
+   "latency_ms": 957,
+   "supported": true,
+   "answer": "Oui, lorsqu'une livraison de biens est éligible à un taux réduit, ce taux réduit s'applique également aux acquisitions intracommunautaires portant sur les mêmes biens.",
+   "citations": [
+    "BOI-TVA-LIQ-10 §30"
+   ],
+   "rejected": [],
+   "tokens_in": 1891,
+   "tokens_out": 153,
+   "correct": true,
+   "judge_reason": "L'réponse donne la même règle que la référence, confirmant que les biens bénéficiant d'un taux réduit dans un autre État membre conservent ce taux pour l'acquisition intracommunautaire."
+  },
+  {
+   "id": "q10",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.3333333333333333
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-LIQ-30-20-10-10 §30",
+    "BOI-TVA-LIQ-30-20-10 §10",
+    "BOI-TVA-LIQ-10 §40",
+    "BOI-TVA-LIQ-30-20-10-10 §110",
+    "BOI-TVA-LIQ-30-20-10-10 §100"
+   ],
+   "latency_ms": 986,
+   "supported": true,
+   "answer": "Non, lorsqu’un bien relève d’un taux réduit, ce taux ne s’applique pas aux prestations de location de ce bien, sauf si la loi le prévoit expressément.",
+   "citations": [
+    "BOI-TVA-LIQ-10 §40"
+   ],
+   "rejected": [],
+   "tokens_in": 1919,
+   "tokens_out": 141,
+   "correct": true,
+   "judge_reason": "The answer correctly states that the rental of a good subject to a reduced VAT rate does not automatically benefit from that reduced rate unless expressly provided by law, which matches the reference answer."
+  },
+  {
+   "id": "q11",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-LIQ-10 §20",
+    "BOI-TVA-LIQ-30-20-90-40 §10",
+    "BOI-TVA-LIQ-30-20-90-10 §460",
+    "BOI-TVA-LIQ-30-20-90-10 §40",
+    "BOI-TVA-LIQ-30-10-10 §80"
+   ],
+   "latency_ms": 922,
+   "supported": true,
+   "answer": "En principe, sauf exceptions explicitement prévues par la loi, l'application du taux réduit ne dépend pas de la qualité de l'acquéreur ou de l'usage effectif du bien qu'il en fait.",
+   "citations": [
+    "BOI-TVA-LIQ-10 §20"
+   ],
+   "rejected": [],
+   "tokens_in": 2151,
+   "tokens_out": 152,
+   "correct": true,
+   "judge_reason": "The answer correctly conveys the general rule stated in the reference that the reduced VAT rate does not depend on the buyer's quality or the actual use of the good, while appropriately acknowledging that there may be exceptions provided by law."
+  },
+  {
+   "id": "q12",
+   "split": "heldout",
+   "answerable": false,
+   "top5": [
+    "BOI-TVA-BASE-20-30 §70",
+    "BOI-TVA-LIQ-30-20-100 §40",
+    "BOI-TVA-BASE-20-40 §260",
+    "BOI-TVA-LIQ-30-10-40 §1",
+    "BOI-TVA-LIQ-30-20-100 §55"
+   ],
+   "latency_ms": 899,
+   "supported": false,
+   "answer": "Les sources fournies ne permettent pas de déterminer le taux de TVA applicable à un abonnement à un journal de presse.",
+   "citations": [],
+   "rejected": [],
+   "tokens_in": 1676,
+   "tokens_out": 40,
+   "correct": true,
+   "judge_reason": "abstained"
+  },
+  {
+   "id": "q13",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "vector": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "hybrid": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-DED-30-30-20 §310",
+    "BOI-TVA-DED-30-30-20 §60",
+    "BOI-TVA-DED-30-30-70 §20",
+    "BOI-TVA-DED-30-30-20 §240",
+    "BOI-TVA-DED-30-30-20 §250"
+   ],
+   "latency_ms": 726,
+   "supported": false,
+   "answer": "Les sources fournies ne permettent pas de répondre à cette question.",
+   "citations": [],
+   "rejected": [],
+   "tokens_in": 1338,
+   "tokens_out": 35,
+   "correct": false,
+   "judge_reason": "abstained"
+  },
+  {
+   "id": "q14",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.5
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-DED-30-30-20 §30",
+    "BOI-TVA-DED-30-30-20 §45",
+    "BOI-TVA-DED-30-30-20 §60",
+    "BOI-TVA-DED-30-30-20 §210",
+    "BOI-TVA-DED-30-30-20 §35"
+   ],
+   "latency_ms": 1137,
+   "supported": true,
+   "answer": "Les véhicules de catégorie N, qui sont conçus et construits essentiellement pour le transport de marchandises, ne sont pas concernés par l’exclusion du droit à déduction, sous certaines conditions relatives à leur capacité de transport.",
+   "citations": [
+    "BOI-TVA-DED-30-30-20 §35"
+   ],
+   "rejected": [],
+   "tokens_in": 1899,
+   "tokens_out": 168,
+   "correct": true,
+   "judge_reason": "La réponse indique correctement que les véhicules utilitaires ne sont pas concernés par l'exclusion du droit à déduction, tout en apportant des précisions valides."
+  },
+  {
+   "id": "q15",
+   "split": "heldout",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 1.0,
+     "recall": 0.75,
+     "rr": 0.5
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 0.75,
+     "rr": 1.0
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 0.75,
+     "rr": 1.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-DED-30-30-40 §150",
+    "BOI-TVA-DED-30-30-40 §120",
+    "BOI-TVA-DED-30-30-40 §130",
+    "BOI-TVA-DED-30-30-40 §210",
+    "BOI-TVA-DED-30-30-40 §140"
+   ],
+   "latency_ms": 882,
+   "supported": true,
+   "answer": "Les redevables peuvent porter en déduction 80 % du montant de la taxe grevant les dépenses de gazole utilisé comme carburant pour les véhicules exclus du droit à déduction.",
+   "citations": [
+    "BOI-TVA-DED-30-30-40 §150"
+   ],
+   "rejected": [],
+   "tokens_in": 1317,
+   "tokens_out": 172,
+   "correct": true,
+   "judge_reason": "The answer correctly states that 80 percent of the VAT on diesel for passenger cars is deductible, matching the reference."
+  },
+  {
+   "id": "q16",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.5
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-DED-30-30-20 §310",
+    "BOI-TVA-DED-30-30-40 §70",
+    "BOI-TVA-DED-50-20-30-20 §10",
+    "BOI-TVA-DED-50-20-30-40 §130",
+    "BOI-TVA-DED-30-30-30 §20"
+   ],
+   "latency_ms": 837,
+   "supported": true,
+   "answer": "Non, la taxe ayant grevé les livraisons de produits pétroliers utilisés à des fins privées par les salariés n'est pas déductible.",
+   "citations": [
+    "BOI-TVA-DED-30-30-40 §70"
+   ],
+   "rejected": [],
+   "tokens_in": 1594,
+   "tokens_out": 143,
+   "correct": true,
+   "judge_reason": "The answer correctly states that VAT on fuel used for personal travel by employees is not deductible, matching the reference answer."
+  },
+  {
+   "id": "q17",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 0.5,
+     "rr": 0.5
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 0.5,
+     "rr": 0.2
+    }
+   },
+   "top5": [
+    "BOI-TVA-DED-30-30-50 §130",
+    "BOI-TVA-DED-30-30-50 §1",
+    "BOI-TVA-DED-30-30-50 §280",
+    "BOI-TVA-DED-30-30-50 §100",
+    "BOI-TVA-DED-30-30-50 §230"
+   ],
+   "latency_ms": 1523,
+   "supported": true,
+   "answer": "La taxe ayant grevé des biens cédés sans rémunération ou moyennant une rémunération très inférieure à leur prix normal n'est pas déductible, sauf lorsqu'il s'agit de biens de très faible valeur.",
+   "citations": [
+    "BOI-TVA-DED-30-30-50 §1"
+   ],
+   "rejected": [],
+   "tokens_in": 1944,
+   "tokens_out": 227,
+   "correct": true,
+   "judge_reason": "L'réponse exprime exactement la même règle que la référence, précisant que la TVA n'est pas récupérable sauf pour les biens de très faible valeur."
+  },
+  {
+   "id": "q18",
+   "split": "heldout",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.25
+    }
+   },
+   "top5": [
+    "BOI-TVA-DED-30-30-50 §90",
+    "BOI-TVA-DED-30-30-50 §100",
+    "BOI-TVA-DED-30-30-50 §80",
+    "BOI-TVA-DED-30-30-50 §230",
+    "BOI-TVA-DED-30-30-50 §210"
+   ],
+   "latency_ms": 8794,
+   "supported": true,
+   "answer": "Les biens de très faible valeur s'entendent de ceux dont la valeur unitaire n'excède pas le montant fixé par l'article 28-00 A de l'annexe IV au CGI, par objet et par an pour un même bénéficiaire, toutes taxes comprises.",
+   "citations": [
+    "BOI-TVA-DED-30-30-50 §90"
+   ],
+   "rejected": [],
+   "tokens_in": 1457,
+   "tokens_out": 182,
+   "correct": true,
+   "judge_reason": "The answer correctly states the rule and includes the reference to the CGI article, unit value, and the conditions regarding the recipient, matching the reference answer."
+  },
+  {
+   "id": "q19",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-DED-30-30-10 §1",
+    "BOI-TVA-DED-30-30-10 §10",
+    "BOI-TVA-DED-30-30-10 §(41)",
+    "BOI-TVA-DED-30-30-10 §40",
+    "BOI-TVA-DED-30-30-10 §30"
+   ],
+   "latency_ms": 1001,
+   "supported": true,
+   "answer": "Non, un assujetti ne peut pas déduire la taxe ayant grevé les dépenses de bien ou de service supportées pour permettre d'assurer le logement à titre gratuit des dirigeants ou du personnel de l'entreprise.",
+   "citations": [
+    "BOI-TVA-DED-30-30-10 §1"
+   ],
+   "rejected": [],
+   "tokens_in": 1189,
+   "tokens_out": 153,
+   "correct": true,
+   "judge_reason": "The answer correctly states that VAT on free accommodation for managers is not deductible, matching the reference."
+  },
+  {
+   "id": "q20",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-DED-30-30-10 §10",
+    "BOI-TVA-DED-30-30-10 §30",
+    "BOI-TVA-DED-30-30-10 §20",
+    "BOI-TVA-DED-30-30-10 §40",
+    "BOI-TVA-DED-30-30-10 §1"
+   ],
+   "latency_ms": 1205,
+   "supported": true,
+   "answer": "Non, l'exclusion du droit à déduction ne s'applique pas aux dépenses relatives à la fourniture à titre gratuit du logement sur les chantiers au personnel de gardiennage.",
+   "citations": [
+    "BOI-TVA-DED-30-30-10 §10"
+   ],
+   "rejected": [],
+   "tokens_in": 1085,
+   "tokens_out": 153,
+   "correct": true,
+   "judge_reason": "La réponse exprime correctement la même règle que la référence, à savoir que l'exclusion du droit à déduction ne s'applique pas au personnel de gardiennage logé gratuitement sur les chantiers."
+  },
+  {
+   "id": "q21",
+   "split": "heldout",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.3333333333333333
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.5
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-DECLA-30-20-30-50 §110",
+    "BOI-TVA-DED-40-10-10 §30",
+    "BOI-TVA-DECLA-30-20 §1",
+    "BOI-TVA-DECLA-30-20-30-50 §100",
+    "BOI-TVA-DED-40-10-10 §60"
+   ],
+   "latency_ms": 1852,
+   "supported": true,
+   "answer": "Non, le droit à déduction de la TVA ne peut être exercé que si la taxe est mentionnée sur une facture, la déduction étant subordonnée à la possession de ce document par les assujettis.",
+   "citations": [
+    "BOI-TVA-DED-40-10-10 §30",
+    "BOI-TVA-DECLA-30-20 §1"
+   ],
+   "rejected": [],
+   "tokens_in": 2551,
+   "tokens_out": 228,
+   "correct": true,
+   "judge_reason": "The answer correctly states that VAT cannot be deducted without an invoice, which matches the reference answer."
+  },
+  {
+   "id": "q22",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.2
+    },
+    "hybrid": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-DED-10-30 §10",
+    "BOI-TVA-DED-40-20 §20",
+    "BOI-TVA-DED-10-30 §70",
+    "BOI-TVA-BASE-20-40 §80",
+    "BOI-TVA-DED-10-30 §1"
+   ],
+   "latency_ms": 1024,
+   "supported": true,
+   "answer": "Le droit à déduction de la TVA prend naissance lorsque la taxe devient exigible chez le redevable, conformément aux dispositions de l'article 271 du CGI.",
+   "citations": [
+    "BOI-TVA-DED-10-30 §10"
+   ],
+   "rejected": [],
+   "tokens_in": 2216,
+   "tokens_out": 149,
+   "correct": true,
+   "judge_reason": "L'réponse indique correctement que le droit à déduction naît lorsque la taxe devient exigible chez le redevable, ce qui correspond exactement à la référence."
+  },
+  {
+   "id": "q23",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 0.5,
+     "rr": 0.2
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 0.5,
+     "rr": 0.2
+    }
+   },
+   "top5": [
+    "BOI-TVA-BASE-20-50-10 §80",
+    "BOI-TVA-DED-40-20 §1",
+    "BOI-TVA-DED-40-10-20 §20",
+    "BOI-TVA-BASE-20-40 §80",
+    "BOI-TVA-DED-10-30 §10"
+   ],
+   "latency_ms": 1398,
+   "supported": true,
+   "answer": "Pour une prestation de services, le client peut déduire la TVA dès la réception de la facture si le prestataire a opté pour le paiement de l'impôt d'après les débits. En l'absence de cette mention, la déduction ne peut être opérée que sur la déclaration déposée au titre du mois du paiement.",
+   "citations": [
+    "BOI-TVA-BASE-20-50-10 §80",
+    "BOI-TVA-BASE-20-50-10 §80"
+   ],
+   "rejected": [],
+   "tokens_in": 2408,
+   "tokens_out": 290,
+   "correct": true,
+   "judge_reason": "The answer correctly states that VAT deduction for services is tied to payment (encaissement) in the general case, and to the invoice date/debits if the supplier has opted for the debits system, matching the reference answer."
+  },
+  {
+   "id": "q24",
+   "split": "heldout",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.2
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.2
+    }
+   },
+   "top5": [
+    "BOI-TVA-BASE-20-20 §100",
+    "BOI-TVA-BASE-20-50-10 §1",
+    "BOI-TVA-BASE-20-20 §110",
+    "BOI-TVA-BASE-20-50 §1",
+    "BOI-TVA-BASE-20-20 §30"
+   ],
+   "latency_ms": 1083,
+   "supported": true,
+   "answer": "Pour les prestations de services, la TVA est en règle générale exigible lors de l'encaissement des acomptes, du prix ou de la rémunération, ou dès la facturation si l'entreprise a opté pour le paiement de la taxe d'après les débits.",
+   "citations": [
+    "BOI-TVA-BASE-20-20 §30"
+   ],
+   "rejected": [],
+   "tokens_in": 2651,
+   "tokens_out": 184,
+   "correct": true,
+   "judge_reason": "L'réponse donne la même règle générale (exigibilité lors de l'encaissement) et mentionne correctement l'option pour les débits."
+  },
+  {
+   "id": "q25",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    },
+    "hybrid": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-DECLA-30-20-20-30 §310",
+    "BOI-TVA-DECLA-30-20-20-30 §320",
+    "BOI-TVA-DECLA-30-20-20-30 §330",
+    "BOI-TVA-DECLA-30-20-20-30 §300",
+    "BOI-TVA-BASE-20-50-10 §70"
+   ],
+   "latency_ms": 1108,
+   "supported": true,
+   "answer": "Les redevables n'ont pas l'obligation d'indiquer sur leurs factures le fait qu'ils acquittent la TVA d'après les débits, mais il leur est conseillé d'en informer leurs clients par une mention adéquate.",
+   "citations": [
+    "BOI-TVA-DECLA-30-20-20-30 §310",
+    "BOI-TVA-DECLA-30-20-20-30 §320"
+   ],
+   "rejected": [],
+   "tokens_in": 1538,
+   "tokens_out": 275,
+   "correct": true,
+   "judge_reason": "The answer correctly states that stating the option for debit-based VAT on invoices is not mandatory, but is recommended to inform clients, matching the reference answer."
+  },
+  {
+   "id": "q26",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.5
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.3333333333333333
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.5
+    }
+   },
+   "top5": [
+    "BOI-TVA-BASE-20-50-10 §1",
+    "BOI-TVA-BASE-20-50 §1",
+    "BOI-TVA-BASE-20-20 §10",
+    "BOI-TVA-BASE-20-20 §100",
+    "BOI-TVA-BASE-20-20 §20"
+   ],
+   "latency_ms": 1577,
+   "supported": true,
+   "answer": "Pour les prestations de services, le fait générateur de la TVA se produit au moment où la prestation est effectuée.",
+   "citations": [
+    "BOI-TVA-BASE-20-20 §10"
+   ],
+   "rejected": [],
+   "tokens_in": 2263,
+   "tokens_out": 128,
+   "correct": true,
+   "judge_reason": "The answer correctly states that the VAT chargeable event for services occurs when the service is performed, matching the reference answer."
+  },
+  {
+   "id": "q27",
+   "split": "heldout",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-BASE-20-20 §70",
+    "BOI-TVA-BASE-20-40 §20",
+    "BOI-TVA-BASE-20-40 §90",
+    "BOI-TVA-BASE-20-40 §10",
+    "BOI-TVA-BASE-20-20 §100"
+   ],
+   "latency_ms": 1864,
+   "supported": true,
+   "answer": "Pour les opérations où l'exigibilité de la TVA intervient lors de l'encaissement du prix avec un paiement par acomptes, l'encaissement de chaque acompte donne ouverture à l'exigibilité de la TVA. De plus, la taxe devient exigible dès la perception d'acomptes demandés avant la date du fait générateur ou de débit.",
+   "citations": [
+    "BOI-TVA-BASE-20-20 §70",
+    "BOI-TVA-BASE-20-40 §20"
+   ],
+   "rejected": [],
+   "tokens_in": 1942,
+   "tokens_out": 266,
+   "correct": true,
+   "judge_reason": "L'réponse indique correctement que la TVA est exigible à l'encaissement de chaque acompte, ce qui correspond à la référence."
+  },
+  {
+   "id": "q28",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.3333333333333333
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 0.5,
+     "rr": 0.3333333333333333
+    }
+   },
+   "top5": [
+    "BOI-TVA-DED-40-20 §30",
+    "BOI-TVA-DED-40-20 §25",
+    "BOI-TVA-DED-40-20 §20",
+    "BOI-TVA-DED-10-30 §10",
+    "BOI-TVA-DED-40-20 §10"
+   ],
+   "latency_ms": 7849,
+   "supported": true,
+   "answer": "La déduction de la TVA est opérée par imputation sur la taxe due par le redevable au titre du mois pendant lequel le droit à déduction a pris naissance.",
+   "citations": [
+    "BOI-TVA-DED-40-20 §20"
+   ],
+   "rejected": [],
+   "tokens_in": 2331,
+   "tokens_out": 147,
+   "correct": true,
+   "judge_reason": "The answer correctly states that the VAT deduction is made on the declaration for the month in which the right to deduction arose, matching the reference answer."
+  },
+  {
+   "id": "q29",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "vector": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "hybrid": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-DECLA-10-10-20 §80",
+    "BOI-TVA-DECLA-10-10-20 §40",
+    "BOI-TVA-DECLA-10-10-20 §50",
+    "BOI-TVA-DECLA-10-10-20 §90",
+    "BOI-TVA-DECLA-10-20 §70"
+   ],
+   "latency_ms": 1632,
+   "supported": true,
+   "answer": "Lorsqu'un bien est expédié vers la France par un assujetti établi hors de France à partir d'un État membre de l'Union européenne afin d'être livré à un client identifié à la TVA en France, le client identifié collecte la taxe au titre de la livraison interne subséquente.",
+   "citations": [
+    "BOI-TVA-DECLA-10-10-20 §80"
+   ],
+   "rejected": [],
+   "tokens_in": 3154,
+   "tokens_out": 167,
+   "correct": false,
+   "judge_reason": "La réponse indique erronément que le client collecte la taxe au titre d'une livraison interne subséquente, alors qu'il s'agit d'une acquisition intracommunautaire dont l'acquéreur est redevable de la TVA."
+  },
+  {
+   "id": "q30",
+   "split": "heldout",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    },
+    "hybrid": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-CHAMP-10-10-40-20 §10",
+    "BOI-TVA-CHAMP-10-10-40-20 §320",
+    "BOI-TVA-CHAMP-10-10-40-20 §30",
+    "BOI-TVA-CHAMP-10-10-40-20 §310",
+    "BOI-TVA-CHAMP-10-10-40-20 §330"
+   ],
+   "latency_ms": 1127,
+   "supported": true,
+   "answer": "Une acquisition intracommunautaire est l'obtention du pouvoir de disposer comme un propriétaire d'un bien meuble corporel expédié ou transporté à partir d'un autre État membre de l'Union européenne à destination de l'acquéreur en France.",
+   "citations": [
+    "BOI-TVA-CHAMP-10-10-40-20 §10"
+   ],
+   "rejected": [],
+   "tokens_in": 1667,
+   "tokens_out": 219,
+   "correct": true,
+   "judge_reason": "La réponse donne la même définition exacte que la référence, en précisant qu'il s'agit d'un bien meuble corporel et en mentionnant la France, ce qui est tout à fait correct et conforme aux règles de la TVA."
+  },
+  {
+   "id": "q31",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.25
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.5
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.5
+    }
+   },
+   "top5": [
+    "BOI-TVA-CHAMP-20-30 §1",
+    "BOI-TVA-CHAMP-20-30 §10",
+    "BOI-TVA-CHAMP-20-30 §30",
+    "BOI-TVA-CHAMP-20-30 §20",
+    "BOI-TVA-CHAMP-10-10-40-20 §10"
+   ],
+   "latency_ms": 1611,
+   "supported": true,
+   "answer": "Le lieu d'une acquisition intracommunautaire de biens meubles corporels est réputé se situer en France lorsque les biens s'y trouvent au moment de l'arrivée de l'expédition ou du transport à destination de l'acquéreur.",
+   "citations": [
+    "BOI-TVA-CHAMP-20-30 §10"
+   ],
+   "rejected": [],
+   "tokens_in": 1698,
+   "tokens_out": 214,
+   "correct": true,
+   "judge_reason": "The answer correctly states that the place of an intra-Community acquisition of goods is located in France when the goods are there upon arrival of the dispatch or transport, matching the reference answer."
+  },
+  {
+   "id": "q32",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.25
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.25
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.3333333333333333
+    }
+   },
+   "top5": [
+    "BOI-TVA-CHAMP-10-10-40-20 §330",
+    "BOI-TVA-CHAMP-10-10-40-20 §360",
+    "BOI-TVA-CHAMP-10-10-40-20 §350",
+    "BOI-TVA-CHAMP-10-10-40-20 §1",
+    "BOI-TVA-CHAMP-10-10-40-20 §340"
+   ],
+   "latency_ms": 1104,
+   "supported": true,
+   "answer": "Oui, les acquisitions intracommunautaires de biens meubles corporels sont soumises à la taxe sur la valeur ajoutée (TVA).",
+   "citations": [
+    "BOI-TVA-CHAMP-10-10-40-20 §1"
+   ],
+   "rejected": [],
+   "tokens_in": 1068,
+   "tokens_out": 144,
+   "correct": true,
+   "judge_reason": "L'réponse confirme correctement que les acquisitions intracommunautaires de biens sont soumises à la TVA, ce qui correspond au principe de la référence."
+  },
+  {
+   "id": "q33",
+   "split": "heldout",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "vector": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "hybrid": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-DECLA-30-20-10-20 §90",
+    "BOI-TVA-CHAMP-20-50-20 §70",
+    "BOI-TVA-CHAMP-20-50-50 §190",
+    "BOI-TVA-CHAMP-20-50-50 §180",
+    "BOI-TVA-DECLA-30-20-20-30 §100"
+   ],
+   "latency_ms": 1004,
+   "supported": false,
+   "answer": "Les sources provided do not cover the question.",
+   "citations": [],
+   "rejected": [],
+   "tokens_in": 1862,
+   "tokens_out": 31,
+   "correct": false,
+   "judge_reason": "abstained"
+  },
+  {
+   "id": "q34",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 0.3333333333333333,
+     "rr": 0.5
+    },
+    "hybrid": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-DECLA-10-10-20 §160",
+    "BOI-TVA-DECLA-10-10-20 §10",
+    "BOI-TVA-DECLA-10-10-20 §180",
+    "BOI-TVA-DECLA-10-10-20 §450",
+    "BOI-TVA-DECLA-10-10-20 §130"
+   ],
+   "latency_ms": 1139,
+   "supported": true,
+   "answer": "La taxe doit être acquittée par le preneur assujetti établi en France lorsque le prestataire n'est pas établi en France.",
+   "citations": [
+    "BOI-TVA-DECLA-10-10-20 §130"
+   ],
+   "rejected": [],
+   "tokens_in": 2838,
+   "tokens_out": 217,
+   "correct": true,
+   "judge_reason": "L'réponse indique correctement que la taxe doit être acquittée par le preneur assujetti établi en France, ce qui correspond à la règle d'autoliquidation mentionnée dans la référence."
+  },
+  {
+   "id": "q35",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "vector": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "hybrid": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-DECLA-10-10-20 §531",
+    "BOI-TVA-DECLA-10-10-20 §430",
+    "BOI-TVA-DECLA-10-10-20 §450",
+    "BOI-TVA-DECLA-10-10-20 §536",
+    "BOI-TVA-DECLA-10-10-20 §160"
+   ],
+   "latency_ms": 681,
+   "supported": false,
+   "answer": "Les sources fournies ne permettent pas de répondre à votre question concernant le caractère facultatif de l'autoliquidation prévue au second alinéa du 1 de l'article 283 du CGI.",
+   "citations": [],
+   "rejected": [],
+   "tokens_in": 1817,
+   "tokens_out": 60,
+   "correct": false,
+   "judge_reason": "abstained"
+  },
+  {
+   "id": "q36",
+   "split": "heldout",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.3333333333333333
+    },
+    "hybrid": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-DECLA-10-10-20 §120",
+    "BOI-TVA-DECLA-10-10-20 §110",
+    "BOI-TVA-DECLA-10-10-20 §160",
+    "BOI-TVA-DECLA-10-10-20 §537",
+    "BOI-TVA-DECLA-10-10-20 §530"
+   ],
+   "latency_ms": 2060,
+   "supported": true,
+   "answer": "Le défaut d'autoliquidation de la TVA par le client est sanctionné par l'application de l'amende prévue au 4 de l'article 1788 A du CGI, et l'administration peut effectuer une action en reprise tout en permettant l'imputation de la taxe déductible dans le cadre de la procédure de rectification.",
+   "citations": [
+    "BOI-TVA-DECLA-10-10-20 §120",
+    "BOI-TVA-DECLA-10-10-20 §110"
+   ],
+   "rejected": [],
+   "tokens_in": 1728,
+   "tokens_out": 312,
+   "correct": true,
+   "judge_reason": "The answer correctly identifies the sanction under Article 1788 A, 4 of the CGI and provides accurate additional details regarding the tax recovery and deduction procedure."
+  },
+  {
+   "id": "q37",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "vector": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "hybrid": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-DECLA-30-20-20-30 §330",
+    "BOI-TVA-DECLA-30-20-20-30 §320",
+    "BOI-TVA-DECLA-10-10-20 §370",
+    "BOI-TVA-DECLA-10-10-20 §446",
+    "BOI-TVA-DECLA-30-20-20-30 §105"
+   ],
+   "latency_ms": 3947,
+   "supported": true,
+   "answer": "Lorsque c'est le client qui est redevable de la taxe (prestations en autoliquidation), la facture doit comporter la mention « Autoliquidation » afin de justifier que la taxe n'est pas collectée par le prestataire.",
+   "citations": [
+    "BOI-TVA-DECLA-30-20-20-30 §105"
+   ],
+   "rejected": [],
+   "tokens_in": 1408,
+   "tokens_out": 177,
+   "correct": true,
+   "judge_reason": "The answer correctly identifies the mandatory mention 'Autoliquidation' as specified in the reference."
+  },
+  {
+   "id": "q38",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.5
+    }
+   },
+   "top5": [
+    "BOI-TVA-DECLA-30-20-20-10 §530",
+    "BOI-TVA-DECLA-30-20-20-10 §520",
+    "BOI-TVA-DECLA-10-10-20 §510",
+    "BOI-TVA-DECLA-30-20-20-30 §105",
+    "BOI-TVA-DECLA-30-20-20-10 §540"
+   ],
+   "latency_ms": 4396,
+   "supported": true,
+   "answer": "Non, l'indication des dispositions du CGI ou de la directive 2006/112/CE justifiant l'autoliquidation n'est pas exigée sur la facture.",
+   "citations": [
+    "BOI-TVA-DECLA-30-20-20-10 §530"
+   ],
+   "rejected": [],
+   "tokens_in": 1571,
+   "tokens_out": 175,
+   "correct": true,
+   "judge_reason": "The answer correctly states that it is not mandatory to indicate the CGI article justifying the self-liquidation on the invoice, which matches the reference answer."
+  },
+  {
+   "id": "q39",
+   "split": "heldout",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "vector": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "hybrid": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-DECLA-10-10-20 §510",
+    "BOI-TVA-DECLA-30-20-20-10 §540",
+    "BOI-TVA-DECLA-30-20-20-30 §50",
+    "BOI-TVA-DECLA-30-20-20-10 §520",
+    "BOI-TVA-DECLA-30-20-20-10 §530"
+   ],
+   "latency_ms": 742,
+   "supported": false,
+   "answer": "Les sources fournies ne traitent pas des numéros d'identification à la TVA devant figurer spécifiquement sur la facture d'un service intracommunautaire autoliquidé.",
+   "citations": [],
+   "rejected": [],
+   "tokens_in": 1708,
+   "tokens_out": 56,
+   "correct": false,
+   "judge_reason": "abstained"
+  },
+  {
+   "id": "q40",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 1.0,
+     "recall": 0.5,
+     "rr": 0.5
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 0.5,
+     "rr": 0.3333333333333333
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 0.5,
+     "rr": 0.3333333333333333
+    }
+   },
+   "top5": [
+    "BOI-TVA-DECLA-30-20-20-10 §90",
+    "BOI-TVA-DECLA-30-20-20-10 §80",
+    "BOI-TVA-DECLA-30-20-20-10 §70",
+    "BOI-TVA-DECLA-30-20-20-10 §100",
+    "BOI-TVA-DECLA-30-20-20-10 §120"
+   ],
+   "latency_ms": 1554,
+   "supported": true,
+   "answer": "La facture doit comporter un numéro unique basé sur une séquence chronologique et continue. Si l'assujetti utilise des séries distinctes, la numérotation doit être chronologique, continue et garantie pour qu'aucune facture d'une même année ne porte le même numéro.",
+   "citations": [
+    "BOI-TVA-DECLA-30-20-20-10 §70",
+    "BOI-TVA-DECLA-30-20-20-10 §90"
+   ],
+   "rejected": [],
+   "tokens_in": 1186,
+   "tokens_out": 312,
+   "correct": true,
+   "judge_reason": "The answer correctly states the rule that the invoice number must be unique based on a chronological and continuous sequence, and correctly adds the detail regarding distinct series, which is fully compatible with the reference."
+  },
+  {
+   "id": "q41",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 1.0,
+     "recall": 0.6666666666666666,
+     "rr": 1.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-DECLA-30-20-20-10 §100",
+    "BOI-TVA-DECLA-30-20-20-10 §80",
+    "BOI-TVA-DECLA-30-20-20-10 §90",
+    "BOI-TVA-DECLA-30-20-20-10 §110",
+    "BOI-TVA-DECLA-30-20-20-10 §130"
+   ],
+   "latency_ms": 1118,
+   "supported": true,
+   "answer": "Oui, un assujetti peut utiliser plusieurs séries de factures distinctes lorsque les conditions d'exercice de son activité le justifient. Chaque série doit respecter des règles de numérotation chronologique, continue et garantie sans doublon pour la même année.",
+   "citations": [
+    "BOI-TVA-DECLA-30-20-20-10 §80",
+    "BOI-TVA-DECLA-30-20-20-10 §90"
+   ],
+   "rejected": [],
+   "tokens_in": 1206,
+   "tokens_out": 226,
+   "correct": true,
+   "judge_reason": "L'réponse confirme correctement que l'utilisation de plusieurs séries de numérotation est autorisée lorsque les conditions de l'activité le justifient, tout en apportant des précisions valides sur les règles de continuité et de chronologie."
+  },
+  {
+   "id": "q42",
+   "split": "heldout",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-DECLA-30-20-20-10 §140",
+    "BOI-TVA-DECLA-30-20-20-10 §160",
+    "BOI-TVA-DECLA-30-20-10-40 intro",
+    "BOI-TVA-DECLA-30-20-20-30 §220",
+    "BOI-TVA-DECLA-30-20-20-10 §170"
+   ],
+   "latency_ms": 1222,
+   "supported": true,
+   "answer": "La date de la facture est celle de sa délivrance ou de son émission pour les factures transmises par voie électronique.",
+   "citations": [
+    "BOI-TVA-DECLA-30-20-20-10 §140"
+   ],
+   "rejected": [],
+   "tokens_in": 1180,
+   "tokens_out": 144,
+   "correct": true,
+   "judge_reason": "L'answer exprime exactement la même règle que la référence, à savoir que la date de la facture est celle de sa délivrance ou de son émission pour les factures électroniques."
+  },
+  {
+   "id": "q43",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-DECLA-30-20-20-10 §260",
+    "BOI-TVA-DECLA-30-20-20-10 §270",
+    "BOI-TVA-DECLA-30-20-20-10 §150",
+    "BOI-TVA-DECLA-30-20-20-30 §240",
+    "BOI-TVA-DECLA-30-20-20-10 §330"
+   ],
+   "latency_ms": 1198,
+   "supported": true,
+   "answer": "Oui, l'indication du taux légalement applicable ou la mention d'une exonération doit figurer sur chaque ligne de facture pour chacun des biens livrés ou services rendus. Toutefois, elle peut être indiquée une seule fois par rubrique de fournitures soumises au même taux ou à la même mesure d'exonération s'il n'en résulte aucune ambiguïté.",
+   "citations": [
+    "BOI-TVA-DECLA-30-20-20-10 §260"
+   ],
+   "rejected": [],
+   "tokens_in": 1335,
+   "tokens_out": 217,
+   "correct": true,
+   "judge_reason": "The answer states the same rule as the reference, adding accurate details about regrouping items under the same tax rate."
+  },
+  {
+   "id": "q44",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.2
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.5
+    }
+   },
+   "top5": [
+    "BOI-TVA-DECLA-30-20-20-10 §210",
+    "BOI-TVA-DECLA-30-20-20-10 §220",
+    "BOI-TVA-DECLA-30-20-20-10 §230",
+    "BOI-TVA-DECLA-30-20-20-10 §320",
+    "BOI-TVA-DECLA-30-20-20-10 §300"
+   ],
+   "latency_ms": 1094,
+   "supported": true,
+   "answer": "Oui, l'obligation de mentionner le prix unitaire hors taxe pour chaque bien livré ou service rendu est expressément prévue par la réglementation.",
+   "citations": [
+    "BOI-TVA-DECLA-30-20-20-10 §210"
+   ],
+   "rejected": [],
+   "tokens_in": 1188,
+   "tokens_out": 148,
+   "correct": true,
+   "judge_reason": "L'réponse confirme correctement qu'il faut indiquer le prix unitaire hors taxe pour chaque bien ou service, ce qui correspond exactement à la référence."
+  },
+  {
+   "id": "q45",
+   "split": "heldout",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.3333333333333333
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.3333333333333333
+    }
+   },
+   "top5": [
+    "BOI-TVA-DECLA-30-20-20-10 §330",
+    "BOI-TVA-DECLA-30-20-20-30 §240",
+    "BOI-TVA-DECLA-30-20-20-10 §300",
+    "BOI-TVA-DECLA-30-20-20-10 §320",
+    "BOI-TVA-DECLA-30-20-20-10 §340"
+   ],
+   "latency_ms": 953,
+   "supported": true,
+   "answer": "La facture doit mentionner le montant de la taxe à payer et, pour chaque taux d'imposition, le total hors taxe ainsi que la taxe correspondante de manière distincte.",
+   "citations": [
+    "BOI-TVA-DECLA-30-20-20-10 §300"
+   ],
+   "rejected": [],
+   "tokens_in": 1279,
+   "tokens_out": 175,
+   "correct": true,
+   "judge_reason": "L'réponse donne la même information que la référence en précisant qu'il faut mentionner le montant de la taxe à payer et, par taux, le total hors taxe ainsi que la taxe correspondante."
+  },
+  {
+   "id": "q46",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.3333333333333333
+    },
+    "hybrid": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-DECLA-30-20-20-10 §430",
+    "BOI-TVA-DECLA-30-20-20-10 §400",
+    "BOI-TVA-DECLA-30-20-20-10 §380",
+    "BOI-TVA-DECLA-30-20-20-10 §420",
+    "BOI-TVA-DECLA-30-20-20-10 §410"
+   ],
+   "latency_ms": 1873,
+   "supported": true,
+   "answer": "Oui, les montants figurant sur la facture peuvent être exprimés dans toute monnaie, pour autant que le montant de la taxe à payer ou à régulariser soit déterminé en euros.",
+   "citations": [
+    "BOI-TVA-DECLA-30-20-20-10 §380"
+   ],
+   "rejected": [],
+   "tokens_in": 1504,
+   "tokens_out": 168,
+   "correct": true,
+   "judge_reason": "L'réponse donne la même règle que la référence, précisant que la facture peut être en toute monnaie à condition que la TVA soit déterminée en euros."
+  },
+  {
+   "id": "q47",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.3333333333333333
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.5
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-DECLA-30-20-20-10 §460",
+    "BOI-TVA-DECLA-30-20-20-10 §450",
+    "BOI-TVA-DECLA-30-20-20-10 §510",
+    "BOI-TVA-DECLA-10-10-20 §310",
+    "BOI-TVA-DECLA-30-20-20-10 §220"
+   ],
+   "latency_ms": 1115,
+   "supported": true,
+   "answer": "Les bénéficiaires de la franchise en base doivent indiquer sur leurs factures la mention « TVA non applicable, art. 293 B du CGI ».",
+   "citations": [
+    "BOI-TVA-DECLA-30-20-20-10 §450"
+   ],
+   "rejected": [],
+   "tokens_in": 1321,
+   "tokens_out": 145,
+   "correct": true,
+   "judge_reason": "The answer correctly states the exact mandatory mention required on invoices for businesses under the franchise en base system, matching the reference."
+  },
+  {
+   "id": "q48",
+   "split": "heldout",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 1.0,
+     "recall": 0.3333333333333333,
+     "rr": 0.5
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 0.6666666666666666,
+     "rr": 1.0
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 0.3333333333333333,
+     "rr": 1.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-DECLA-30-20-20-30 §350",
+    "BOI-TVA-DECLA-30-20-20-30 §390",
+    "BOI-TVA-DECLA-30-20-20-30 §370",
+    "BOI-TVA-DECLA-30-20-10-30 §190",
+    "BOI-TVA-DECLA-30-20-20-30 §430"
+   ],
+   "latency_ms": 9544,
+   "supported": true,
+   "answer": "Oui, toute personne qui mentionne la TVA sur une facture est redevable de la taxe du seul fait de sa facturation, même si elle a été facturée de manière erronée.",
+   "citations": [
+    "BOI-TVA-DECLA-30-20-20-30 §370"
+   ],
+   "rejected": [],
+   "tokens_in": 1613,
+   "tokens_out": 150,
+   "correct": true,
+   "judge_reason": "L'réponse donne la même règle et le même principe que la référence, en confirmant que le fournisseur est redevable de la TVA du seul fait de sa facturation erronée."
+  },
+  {
+   "id": "q49",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    },
+    "hybrid": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-DECLA-30-20-20-10 §460",
+    "BOI-TVA-DECLA-10-10-20 §310",
+    "BOI-TVA-DED-60-20-10 §80",
+    "BOI-TVA-DECLA-10-10-20 §400",
+    "BOI-TVA-BASE-20-50-10 §80"
+   ],
+   "latency_ms": 1381,
+   "supported": true,
+   "answer": "Non, l'indication de la TVA sur une facture par un assujetti bénéficiaire de la franchise en base n'ouvre pas droit à déduction chez son client.",
+   "citations": [
+    "BOI-TVA-DECLA-30-20-20-10 §460"
+   ],
+   "rejected": [],
+   "tokens_in": 1971,
+   "tokens_out": 122,
+   "correct": true,
+   "judge_reason": "La réponse indique correctement que la TVA facturée par un fournisseur en franchise en base n'ouvre pas droit à déduction, ce qui correspond exactement à la référence."
+  },
+  {
+   "id": "q50",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    },
+    "hybrid": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-DECLA-30-20-10-40 §1",
+    "BOI-TVA-DECLA-30-20-10-40 §20",
+    "BOI-TVA-DECLA-30-20-10-40 §100",
+    "BOI-TVA-DECLA-30-20-10-40 §60",
+    "BOI-TVA-DECLA-30-20-20-10 §140"
+   ],
+   "latency_ms": 1498,
+   "supported": true,
+   "answer": "En principe, les factures doivent être émises dès la réalisation de la livraison de biens ou de la prestation de services, bien que ce principe puisse faire l'objet de certains aménagements.",
+   "citations": [
+    "BOI-TVA-DECLA-30-20-10-40 §1"
+   ],
+   "rejected": [],
+   "tokens_in": 1411,
+   "tokens_out": 163,
+   "correct": true,
+   "judge_reason": "The answer correctly states the general rule that the invoice must be issued upon delivery or service provision, matching the reference answer."
+  },
+  {
+   "id": "q51",
+   "split": "heldout",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "vector": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "hybrid": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-DED-10-20 §160",
+    "BOI-TVA-DED-10-20 §180",
+    "BOI-TVA-DED-50-20-30-40 §110",
+    "BOI-TVA-DED-50-20-30-40 §1",
+    "BOI-TVA-DED-10-20 §170"
+   ],
+   "latency_ms": 682,
+   "supported": false,
+   "answer": "Les sources fournies ne permettent pas de répondre à la question concernant la déductibilité de la TVA étrangère facturée par un fournisseur d'un pays tiers.",
+   "citations": [],
+   "rejected": [],
+   "tokens_in": 1489,
+   "tokens_out": 55,
+   "correct": false,
+   "judge_reason": "abstained"
+  },
+  {
+   "id": "q52",
+   "split": "dev",
+   "answerable": false,
+   "top5": [
+    "BOI-TVA-LIQ-20 §1",
+    "BOI-TVA-LIQ-20 §10",
+    "BOI-TVA-LIQ-20-20 §480",
+    "BOI-TVA-LIQ-20-10 §1",
+    "BOI-TVA-LIQ-20-20 §10"
+   ],
+   "latency_ms": 670,
+   "supported": false,
+   "answer": "Les sources fournies ne permettent pas de répondre à la question concernant le taux normal de l'impôt sur les sociétés.",
+   "citations": [],
+   "rejected": [],
+   "tokens_in": 776,
+   "tokens_out": 41,
+   "correct": true,
+   "judge_reason": "abstained"
+  },
+  {
+   "id": "q53",
+   "split": "dev",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "vector": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    },
+    "hybrid": {
+     "hit": 0.0,
+     "recall": 0.0,
+     "rr": 0.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-LIQ-40-10 §50",
+    "BOI-TVA-LIQ-40-10 §120",
+    "BOI-TVA-LIQ-40-10 §40",
+    "BOI-TVA-LIQ-40-10 §310",
+    "BOI-TVA-LIQ-40-10 §280"
+   ],
+   "latency_ms": 1050,
+   "supported": true,
+   "answer": "Les médicaments remboursables par la sécurité sociale sont soumis au taux particulier de 2,10 % de la TVA.",
+   "citations": [
+    "BOI-TVA-LIQ-40-10 §50"
+   ],
+   "rejected": [],
+   "tokens_in": 1472,
+   "tokens_out": 119,
+   "correct": true,
+   "judge_reason": "L'réponse indique le même taux particulier de 2,10 % que la référence pour les médicaments remboursables par la sécurité sociale."
+  },
+  {
+   "id": "q54",
+   "split": "heldout",
+   "answerable": true,
+   "retrieval": {
+    "text": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 0.5
+    },
+    "vector": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    },
+    "hybrid": {
+     "hit": 1.0,
+     "recall": 1.0,
+     "rr": 1.0
+    }
+   },
+   "top5": [
+    "BOI-TVA-DECLA-30-20-20-10 §240",
+    "BOI-TVA-DECLA-30-20-20-10 §480",
+    "BOI-TVA-DECLA-30-20-20-10 §250",
+    "BOI-TVA-DECLA-30-20-20-20 §280",
+    "BOI-TVA-DECLA-30-20-20-20 §260"
+   ],
+   "latency_ms": 5011,
+   "supported": true,
+   "answer": "Oui, les rabais, remises, ristournes ou escomptes acquis et chiffrables lors de l'opération doivent figurer sur chaque ligne de la facture, sauf lorsqu'ils ne peuvent être connus qu'en fin de facture. Ceux qui ne peuvent être rattachés à des opérations particulières mais sont liés à l'ensemble des opérations facturées doivent quant à eux être mentionnés distinctement.",
+   "citations": [
+    "BOI-TVA-DECLA-30-20-20-10 §240"
+   ],
+   "rejected": [
+    "BOI-TVA-DECLA-30-20-20-10 §480: quote not found in the passage"
+   ],
+   "tokens_in": 1683,
+   "tokens_out": 292,
+   "correct": true,
+   "judge_reason": "L'reponse indique correctement que les remises doivent figurer sur la facture, en particulier sur chaque ligne lorsqu'elles se rattachent à l'opération, ce qui correspond au fond à la réponse de référence."
+  },
+  {
+   "id": "q55",
+   "split": "dev",
+   "answerable": false,
+   "top5": [
+    "BOI-TVA-LIQ-20 §1",
+    "BOI-TVA-LIQ §20",
+    "BOI-TVA-LIQ-30-20-90-40 §280",
+    "BOI-TVA-LIQ-40 §1",
+    "BOI-TVA-LIQ-10 §1"
+   ],
+   "latency_ms": 2706,
+   "supported": false,
+   "answer": "Les sources fournies ne permettent pas de détailler l'ensemble des taux de TVA applicables en Corse.",
+   "citations": [],
+   "rejected": [],
+   "tokens_in": 1372,
+   "tokens_out": 44,
+   "correct": true,
+   "judge_reason": "abstained"
+  },
+  {
+   "id": "q56",
+   "split": "dev",
+   "answerable": false,
+   "top5": [
+    "BOI-TVA-DECLA-10-20 §210",
+    "BOI-TVA-DECLA-10-20 §200",
+    "BOI-TVA-DED-50-20-10 §70",
+    "BOI-TVA-DED-50-20-20 §190",
+    "BOI-TVA-DED-50-20-20 §110"
+   ],
+   "latency_ms": 1021,
+   "supported": false,
+   "answer": "Les sources fournies ne permettent pas de déterminer la date limite de dépôt de la déclaration CA3 mensuelle.",
+   "citations": [],
+   "rejected": [],
+   "tokens_in": 2393,
+   "tokens_out": 44,
+   "correct": true,
+   "judge_reason": "abstained"
+  }
+ ]
+}

@@ -84,6 +84,7 @@ def test_summary_counts_citation_validity_and_abstention() -> None:
     assert answers["citation_validity"] == 0.5
     assert answers["correct_answerable"] == 1.0
     assert answers["abstained_unanswerable"] == 1.0
+    assert answers["latency_ms_p95"] == 200
     assert summary["retrieval"]["hybrid"]["hit@5"] == 1.0
 
 
@@ -108,3 +109,11 @@ def test_expected_passages_exist_in_the_committed_index() -> None:
     ids = {c.chunk_id for c in chunks}
     missing = [c for q in load_questions("all") for c in q["expected_chunks"] if c not in ids]
     assert missing == []
+
+
+def test_cached_answers_report_no_latency() -> None:
+    row = {"answerable": False, "supported": False, "citations": [], "rejected": [],
+           "correct": True, "tokens_in": 8, "tokens_out": 3}  # fmt: skip
+    answers = summarise([row])["answers"]
+    assert answers["latency_measured"] == 0
+    assert answers["latency_ms_p50"] is None

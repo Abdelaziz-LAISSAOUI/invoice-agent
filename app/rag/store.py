@@ -25,6 +25,8 @@ from app.rag.chunking import Chunk
 from app.rag.embed import Embedder
 
 RRF_K = 60
+# Chosen by the evaluation on the dev split (decisions M3-8): full text added nothing.
+DEFAULT_MODE = "vector"
 
 _COLUMNS = "chunk_id, source, document_id, title, section_path, paragraph, publication_date, url"
 
@@ -97,13 +99,16 @@ def load_index(
 
 def text_search(conn: Connection, query: str, limit: int) -> list[str]:
     """Chunk ids by French full-text rank. Words are OR-ed: a question rarely contains
-    every word of the passage that answers it, so AND would often return nothing."""
+    every word of the passage that answers it, so AND would often return nothing.
+
+    Ranked with ts_rank normalised by log(length) (flag 1): without it, long passages
+    matching many common words ("TVA", "taxe") outrank the answer (decisions M3-8)."""
     rows = conn.execute(
         text(
             "WITH q AS (SELECT to_tsquery('french', "
             "  replace(plainto_tsquery('french', :q)::text, ' & ', ' | ')) AS query) "
             "SELECT chunk_id FROM rag_chunks, q WHERE tsv @@ q.query "
-            "ORDER BY ts_rank_cd(tsv, q.query) DESC, chunk_id LIMIT :limit"
+            "ORDER BY ts_rank(tsv, q.query, 1) DESC, chunk_id LIMIT :limit"
         ),
         {"q": query, "limit": limit},
     )
@@ -160,10 +165,11 @@ def search(
     embedder: Embedder,
     query: str,
     k: int = 5,
-    mode: str = "hybrid",
+    mode: str = DEFAULT_MODE,
     pool: int = 30,
 ) -> list[Hit]:
-    """Top k chunks for a query. `mode` is "hybrid", "text" or "vector" (for evaluation)."""
+    """Top k chunks for a query. `mode` is "vector" (default), "text" or "hybrid"; the
+    last two are kept as measured baselines (evals/run_rag.py)."""
     by_text = text_search(conn, query, pool) if mode in ("hybrid", "text") else []
     by_vector = (
         vector_search(conn, embedder.embed([query], "query")[0], pool)
