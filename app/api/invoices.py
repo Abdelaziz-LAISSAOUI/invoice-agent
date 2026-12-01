@@ -1,6 +1,7 @@
 """Invoice routes: upload, list, detail, review decision, original file."""
 
 import io
+import logging
 from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal
@@ -17,8 +18,11 @@ from app.core.config import Settings, get_settings
 from app.core.db import get_session
 from app.core.llm import LLMClient, make_llm_client
 from app.ingestion.detect import UnsupportedFileError, mime_type_of
+from app.rag.embed import Embedder, EmbeddingError, make_embedder
 from app.review.models import DocumentRow, InvoiceRow
 from app.review.service import ReviewError, apply_review, process_upload
+
+logger = logging.getLogger("app.api")
 
 router = APIRouter(prefix="/invoices", tags=["invoices"], dependencies=[Depends(require_token)])
 reference_router = APIRouter(tags=["reference"], dependencies=[Depends(require_token)])
@@ -32,6 +36,18 @@ def get_llm() -> LLMClient:
 
 
 LLMDep = Annotated[LLMClient, Depends(get_llm)]
+
+
+def get_embedder() -> Embedder | None:
+    """Query embeddings for search_tax_rules. None (no tax search) if not configured."""
+    try:
+        return make_embedder()
+    except EmbeddingError as exc:
+        logger.warning("tax search disabled: %s", exc)
+        return None
+
+
+EmbedderDep = Annotated[Embedder | None, Depends(get_embedder)]
 
 
 class InvoiceSummary(BaseModel):
@@ -133,6 +149,7 @@ async def upload_invoice(
     session: SessionDep,
     settings: SettingsDep,
     llm: LLMDep,
+    embedder: EmbedderDep,
 ) -> InvoiceDetail:
     # Read at most one byte more than the limit, so a huge upload is never held in memory.
     data = await file.read(settings.max_upload_bytes + 1)
@@ -142,7 +159,7 @@ async def upload_invoice(
         mime_type_of(data)  # checks the content, not the declared type or the name
     except UnsupportedFileError as exc:
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, str(exc)) from exc
-    row = process_upload(session, llm, settings, file.filename or "upload", data)
+    row = process_upload(session, llm, settings, file.filename or "upload", data, embedder=embedder)
     return _detail(row)
 
 

@@ -25,5 +25,5 @@ RUN useradd --create-home appuser
 USER appuser
 
 EXPOSE 8000
-# Demo: seed supplier history (idempotent) after migrations.
-CMD ["sh", "-c", "alembic upgrade head && python -m app.review.seed && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+# Demo: seed supplier history and load the tax-source index (both idempotent).
+CMD ["sh", "-c", "alembic upgrade head && python -m app.review.seed && python -m app.rag.load && uvicorn app.main:app --host 0.0.0.0 --port 8000"]

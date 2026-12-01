@@ -1,0 +1,24 @@
+{
+  "source": "BOFiP-Impôts",
+  "publisher": "DGFiP",
+  "dataset": "https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/bofip-vigueur",
+  "licence": "Licence Ouverte v2.0 (Etalab)",
+  "dataset_modified": "2026-11-26T03:00:58.474000+00:00",
+  "downloaded_at": "2026-12-01T09:32:39+00:00",
+  "prefixes": [
+    "BOI-TVA-LIQ",
+    "BOI-TVA-DED",
+    "BOI-TVA-DECLA-30-20",
+    "BOI-TVA-DECLA-10-10-20",
+    "BOI-TVA-DECLA-10-20",
+    "BOI-TVA-CHAMP-10-10-40-20",
+    "BOI-TVA-CHAMP-20-30",
+    "BOI-TVA-CHAMP-20-50",
+    "BOI-TVA-BASE-20"
+  ],
+  "document_count": 131,
+  "embedding_model": "gemini-embedding-001",
+  "chunk_count": 2377,
+  "dim": 768,
+  "version": "8e672819cb45bcba67671ad83f7d68925d131bf2c8de59abbc3d4b74e4d68b2a"
+}

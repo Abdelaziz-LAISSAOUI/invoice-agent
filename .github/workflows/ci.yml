@@ -8,6 +8,21 @@ on:
 jobs:
   checks:
     runs-on: ubuntu-latest
+    # PostgreSQL with pgvector for the retrieval tests (tests/rag/test_store.py).
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: invoice
+          POSTGRES_PASSWORD: invoice
+          POSTGRES_DB: invoice_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U invoice -d invoice_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://invoice:invoice@localhost:5432/invoice_test
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0 (no moving major tag)
@@ -19,7 +34,11 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy app tests data evals ui
       # No real LLM calls in CI: no GEMINI_API_KEY is provided here.
-      - run: uv run pytest
+      # Fail instead of skipping if the PostgreSQL tests did not run.
+      - run: |
+          set -o pipefail
+          uv run pytest -rs | tee pytest.log
+          ! grep -q "TEST_DATABASE_URL not set" pytest.log
       # The committed dataset must match what the generator produces (hashes excluded,
       # since the factur-x library stamps a timestamp into each PDF).
       - name: Dataset is up to date
