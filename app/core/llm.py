@@ -26,6 +26,8 @@ from google import genai
 from google.genai import types
 from pydantic import BaseModel, ValidationError
 
+from app.core import tracing
+
 logger = logging.getLogger("app.llm")
 
 
@@ -112,11 +114,35 @@ def parse_answer[T: BaseModel](text: str | None, schema: type[T]) -> T:
 def _run_tool(spec: ToolSpec | None, args: dict[str, Any]) -> Any:
     if spec is None:
         return {"error": "unknown tool"}
-    try:
-        return spec.handler(args)
-    except Exception as exc:  # a tool failure is reported to the model, not raised
-        logger.warning("tool %s failed: %s", spec.name, exc)
-        return {"error": f"tool failed: {type(exc).__name__}"}
+    with tracing.observe(spec.name, as_type="tool", input=args) as obs:
+        try:
+            result = spec.handler(args)
+        except Exception as exc:  # a tool failure is reported to the model, not raised
+            logger.warning("tool %s failed: %s", spec.name, exc)
+            result = {"error": f"tool failed: {type(exc).__name__}"}
+        obs.update(output=result)
+        return result
+
+
+def trace_input(system: str, contents: list[types.Content]) -> dict[str, Any]:
+    """What a trace shows of a request: texts, tool calls and results; files by size."""
+
+    def part(p: types.Part) -> Any:
+        if p.text is not None:
+            return p.text
+        if p.inline_data is not None:
+            size = len(p.inline_data.data or b"")
+            return f"<file {p.inline_data.mime_type}, {size} bytes>"
+        if p.function_call is not None:
+            return {"tool_call": p.function_call.name, "args": p.function_call.args}
+        if p.function_response is not None:
+            return {"tool_result": p.function_response.name, **(p.function_response.response or {})}
+        return "<other part>"
+
+    return {
+        "system": system,
+        "messages": [{"role": c.role, "parts": [part(p) for p in c.parts or []]} for c in contents],
+    }
 
 
 TOOL_LIMIT_MESSAGE = {"error": "tool call limit reached; answer now with the information you have"}
@@ -211,6 +237,35 @@ class GeminiClient:
         config: types.GenerateContentConfig,
     ) -> tuple[types.GenerateContentResponse, Usage]:
         key = self._cache_key(contents, config)
+        with tracing.observe(
+            task,
+            as_type="generation",
+            model=self.model,
+            version=prompt_version,
+            input=trace_input(str(config.system_instruction or ""), contents),
+            model_parameters={"thinking_level": str(self._thinking_level)},
+        ) as generation:
+            response, usage = self._call_untraced(task, prompt_version, contents, config, key)
+            calls = response.function_calls or []
+            generation.update(
+                output=[{"tool_call": c.name, "args": c.args} for c in calls] or response.text,
+                usage_details={
+                    "input": usage.input_tokens,
+                    "output": usage.output_tokens,
+                    "thought": usage.thought_tokens,
+                },
+                metadata={"cached": usage.cached, "latency_ms": usage.latency_ms},
+            )
+        return response, usage
+
+    def _call_untraced(
+        self,
+        task: str,
+        prompt_version: str,
+        contents: list[types.Content],
+        config: types.GenerateContentConfig,
+        key: str,
+    ) -> tuple[types.GenerateContentResponse, Usage]:
         path = self._cache_dir / f"{key}.json" if self._cache_dir else None
         recorded = next(
             (

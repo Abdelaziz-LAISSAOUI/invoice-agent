@@ -47,6 +47,14 @@ class Settings(BaseSettings):
     # Replay only: never call the API; a cache miss is an error. Used by CI and tests.
     llm_replay_only: bool = False
 
+    # Tracing to Langfuse Cloud (decisions M4-4): on only when the three values are set.
+    # Tests set TRACING_ENABLED=false so they never send anything.
+    langfuse_public_key: SecretStr | None = None
+    langfuse_secret_key: SecretStr | None = None
+    langfuse_base_url: str | None = None  # EU region: https://cloud.langfuse.com
+    tracing_enabled: bool = True
+    tracing_environment: str = "development"
+
     # Routing (CLAUDE.md section 10).
     review_gross_threshold: Decimal = Decimal("5000")
     client_id: str = "atelier-boreal"

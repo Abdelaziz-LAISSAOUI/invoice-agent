@@ -100,11 +100,14 @@ def process_upload_with_state(
     data: bytes,
     today: Callable[[], date] = date.today,
     embedder: Embedder | None = None,
+    trace_tags: list[str] | None = None,
 ) -> tuple[InvoiceRow, AgentState]:
     """Run the pipeline and store everything. Also returns the state (used by evals).
 
     Without an embedder, search_tax_rules answers that no tax source is indexed."""
-    state: AgentState = run_pipeline(make_deps(session, llm, settings, today, embedder), data)
+    state: AgentState = run_pipeline(
+        make_deps(session, llm, settings, today, embedder), data, tags=trace_tags
+    )
     extraction = state["extraction"]
     invoice: Invoice | None = state.get("invoice")
     proposal: Proposal = state["proposal"]

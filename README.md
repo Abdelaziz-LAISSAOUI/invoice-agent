@@ -45,6 +45,12 @@ uv run python -m evals.run_pipeline --replay   # same numbers from the recording
 
 No results are published yet: see `docs/open_questions.md` (API quota).
 
+The pipeline report compares the system with a baseline that uses no model for the account choice (supplier history, then keyword search in the chart of accounts; `evals/baseline.py`), and gives each metric for the dev and the held-out invoices.
+
+## Tracing
+
+With `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_BASE_URL` in `.env`, each processed invoice becomes one Langfuse trace: a span per graph step, a generation per Gemini call (model, prompt version, tokens, latency, cache hit) and one observation per tool call. Values are masked (IBANs, e-mail addresses) and files are never sent, only their type and size. Without the keys, or with `TRACING_ENABLED=false` (as in the tests), nothing is sent.
+
 ## Synthetic data
 
 ```bash

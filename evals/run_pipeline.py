@@ -32,6 +32,7 @@ from sqlalchemy.orm import sessionmaker
 from app.accounting.chart import load_chart
 from app.accounting.entry import build_entry
 from app.agent.graph import account_number, supplier_key
+from app.core import tracing
 from app.core.config import Settings, get_settings
 from app.core.llm import GeminiClient
 from app.review import repository
@@ -137,7 +138,14 @@ def run(replay: bool, pause: float) -> dict[str, Any]:
         data = (DATA / "invoices" / label["file"]).read_bytes()
         started = time.perf_counter()
         row, state = process_upload_with_state(
-            session, llm, settings, label["file"], data, today=lambda: today
+            session,
+            llm,
+            settings,
+            label["file"],
+            data,
+            today=lambda: today,
+            trace_tags=["eval", label.get("split", "dev"), label["file"]]
+            + (["replay"] if replay else []),
         )
         wall_ms = (time.perf_counter() - started) * 1000
         choice = state.get("choice")
@@ -456,6 +464,7 @@ def main() -> None:
     parser.add_argument("--pause", type=float, default=4.0, help="seconds between live invoices")
     args = parser.parse_args()
     result = run(args.replay, args.pause)
+    tracing.flush()
     write_report(result)
     print((REPORTS / "pipeline.md").read_text())
 

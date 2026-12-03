@@ -35,6 +35,7 @@ from app.agent.prompts import (
 )
 from app.agent.routing import RoutingInput, review_reasons
 from app.agent.tools import HistoryItem, ToolContext, as_tool_specs, retrieved_passages
+from app.core import tracing
 from app.core.llm import LLMClient, LLMError, ToolCallRecord, Usage
 from app.ingestion.extract import ExtractionOutcome, extract_invoice
 from app.rag.citations import CitationClaim, check_claims
@@ -310,12 +311,15 @@ def build_graph(deps: AgentDeps) -> Any:
         return {"proposal": proposal, "status": status}
 
     graph = StateGraph(AgentState)
-    graph.add_node("extract", extract)
-    graph.add_node("validate", validate)
-    graph.add_node("load_context", load_context)
-    graph.add_node("propose", propose)
-    graph.add_node("verify", verify)
-    graph.add_node("route", route)
+    for name, node in (
+        ("extract", extract),
+        ("validate", validate),
+        ("load_context", load_context),
+        ("propose", propose),
+        ("verify", verify),
+        ("route", route),
+    ):
+        graph.add_node(name, traced(name, node))
     graph.add_edge(START, "extract")
     graph.add_conditional_edges("extract", after_extract, ["validate", "route"])
     graph.add_edge("validate", "load_context")
@@ -326,8 +330,48 @@ def build_graph(deps: AgentDeps) -> Any:
     return graph.compile()
 
 
-def run_pipeline(deps: AgentDeps, data: bytes) -> AgentState:
-    state: AgentState = build_graph(deps).invoke({"data": data})
+def traced(name: str, node: Callable[[AgentState], AgentState]) -> Any:
+    # Any: LangGraph's node protocol wants a parameter named `state`, which a Callable
+    # type cannot express.
+    """A graph step as a span of the invoice's trace (no-op when tracing is off)."""
+
+    def run(state: AgentState) -> AgentState:
+        with tracing.observe(name) as span:
+            update = node(state)
+            span.update(output=trace_summary(update))
+            return update
+
+    return run
+
+
+def trace_summary(update: AgentState) -> dict[str, Any]:
+    """What a step's span shows: its outputs, without the document bytes."""
+    out: dict[str, Any] = {}
+    for key, value in update.items():
+        if key == "data":
+            continue
+        if isinstance(value, BaseModel):
+            out[key] = value.model_dump(mode="json")
+        elif isinstance(value, list):
+            out[key] = [
+                v.model_dump(mode="json") if isinstance(v, BaseModel) else str(v) for v in value
+            ]
+        else:
+            out[key] = str(value)
+    return out
+
+
+def run_pipeline(deps: AgentDeps, data: bytes, tags: list[str] | None = None) -> AgentState:
+    with tracing.trace("invoice", tags=tags, input={"bytes": len(data)}) as root:
+        state: AgentState = build_graph(deps).invoke({"data": data})
+        proposal = state.get("proposal")
+        root.update(
+            output={
+                "status": str(state.get("status")),
+                "review_reasons": proposal.review_reasons if proposal else [],
+            },
+            metadata={"document_hash": state["extraction"].document_hash},
+        )
     return state
 
 
