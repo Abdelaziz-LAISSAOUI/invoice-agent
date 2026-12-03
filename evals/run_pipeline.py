@@ -1,32 +1,42 @@
 """Run the full pipeline on the labelled synthetic invoices and measure it.
 
     uv run python -m evals.run_pipeline            # real Gemini calls, recorded
-    uv run python -m evals.run_pipeline --replay   # recorded responses only (CI)
+    uv run python -m evals.run_pipeline --replay   # recorded responses only, no network
 
-Invoices are processed in label order against a fresh SQLite database seeded with the
-demo supplier history, exactly as the API would process them. Model responses are
-cached in evals/recordings/, so a replay gives the same numbers without network.
+Needs PostgreSQL in TEST_DATABASE_URL (its invoice tables are emptied): invoices are
+processed in label order against a fresh database seeded with the demo supplier history
+and with the tax-source index loaded, the state of a newly deployed app, so
+search_tax_rules answers from BOFiP and Légifrance as in the app. Model responses are
+recorded in evals/recordings/pipeline and query vectors in data/rag/query_embeddings.jsonl,
+so a replay gives the same numbers without network.
+
+A live run stops at the first failed model call (quota, network) without writing a
+report, since the pipeline would turn the failure into "send to review" and hide it.
+Answers so far are recorded: the same command resumes where it stopped.
 
 Each invoice also gets the decision of a baseline without a model (evals/baseline.py:
 supplier history and keyword rules, on the same extracted invoice), and every metric is
 given for the dev split, the held-out split (never used to tune prompts) and both.
 
-Writes evals/reports/pipeline.json and evals/reports/pipeline.md.
+Writes evals/reports/pipeline.json and .md (a replay writes pipeline_replay.*, so a check
+never overwrites the live report, whose latencies come from real calls).
 Labels are machine-generated and not reviewed by a person (data/synthetic/generate.py).
 """
 
 import argparse
 import json
+import logging
+import os
 import statistics
+import sys
 import time
 from collections import Counter, defaultdict
-from collections.abc import Callable
-from datetime import date
+from collections.abc import Callable, Sequence
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.accounting.chart import load_chart
@@ -35,8 +45,8 @@ from app.agent.graph import account_number, supplier_key
 from app.core import tracing
 from app.core.config import Settings, get_settings
 from app.core.llm import GeminiClient
+from app.rag.embed import Embedder, Task
 from app.review import repository
-from app.review.models import Base
 from app.review.seed import seed_supplier_history
 from app.review.service import process_upload_with_state
 from app.schemas import Invoice, InvoiceStatus, Severity
@@ -44,10 +54,12 @@ from evals.baseline import NAME as BASELINE_NAME
 from evals.baseline import run_baseline
 from evals.pricing import SOURCE as PRICE_SOURCE
 from evals.pricing import cost_usd
+from evals.record_demo import FailureLog, fresh_database, make_embedder
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data" / "synthetic"
-RECORDINGS = Path(__file__).parent / "recordings"
+RECORDINGS = Path(__file__).parent / "recordings" / "pipeline"
+HTTP_LOGGERS = ("httpx", "httpx2")
 REPORTS = Path(__file__).parent / "reports"
 
 HEADER_FIELDS = (
@@ -108,28 +120,85 @@ def percentile(values: list[float], q: float) -> float:
     return ordered[index]
 
 
-def run(replay: bool, pause: float) -> dict[str, Any]:
+class ModelCallFailed(RuntimeError):
+    """A failed model or embedding call (quota, network, missing recording): stop. In a
+    live run the recordings so far are kept, so the same command resumes."""
+
+
+class RateLimitCounter(logging.Handler):
+    """Counts HTTP 429 answers (rate limit). The SDK retries them with a backoff inside
+    the call, so they add to the measured latency without failing the call."""
+
+    def __init__(self) -> None:
+        super().__init__(level=logging.INFO)
+        self.count = 0
+
+    def attach(self) -> "RateLimitCounter":
+        """Listen to the SDK's HTTP log (every request, at INFO level). Alembic's logging
+        setup disables existing loggers, so they are enabled again here."""
+        for name in HTTP_LOGGERS:
+            logger = logging.getLogger(name)
+            logger.disabled = False
+            logger.setLevel(logging.INFO)
+            logger.addHandler(self)
+        return self
+
+    def detach(self) -> None:
+        for name in HTTP_LOGGERS:
+            logging.getLogger(name).removeHandler(self)
+
+    def emit(self, record: logging.LogRecord) -> None:
+        if " 429 " in record.getMessage():
+            self.count += 1
+
+
+class EmbedFailureLog:
+    """Like FailureLog, for query embeddings: the tool would report a failed search to
+    the model as "no result", which would hide a quota error."""
+
+    def __init__(self, inner: Embedder) -> None:
+        self.inner = inner
+        self.model = inner.model
+        self.dim = inner.dim
+        self.failures: list[str] = []
+
+    def embed(self, texts: Sequence[str], task: Task) -> list[list[float]]:
+        try:
+            return self.inner.embed(texts, task)
+        except Exception as exc:
+            self.failures.append(f"embedding: {type(exc).__name__}: {str(exc)[:200]}")
+            raise
+
+
+def run(
+    replay: bool, pause: float, database_url: str, files: Sequence[str] | None = None
+) -> dict[str, Any]:
     labels = [json.loads(line) for line in (DATA / "labels.jsonl").read_text().splitlines()]
+    if files is not None:
+        labels = [label for label in labels if label["file"] in set(files)]
     manifest = json.loads((DATA / "manifest.json").read_text())
     today = date.fromisoformat(manifest["reference_date"])
 
     env = get_settings()
     key = env.gemini_api_key.get_secret_value() if env.gemini_api_key else None
-    llm = GeminiClient(
-        api_key=None if replay else key,
-        model=env.gemini_model,
-        thinking_level=env.gemini_thinking_level,
-        timeout_seconds=env.llm_timeout_seconds,
-        retry_attempts=5,  # patient backoff: nobody is waiting on an evaluation
-        retry_max_delay_seconds=60,
-        cache_dir=RECORDINGS,
-        replay_only=replay,
-        min_seconds_between_calls=pause,
+    llm = FailureLog(
+        GeminiClient(
+            api_key=None if replay else key,
+            model=env.gemini_model,
+            thinking_level=env.gemini_thinking_level,
+            timeout_seconds=env.llm_timeout_seconds,
+            retry_attempts=5,  # patient backoff: nobody is waiting on an evaluation
+            retry_max_delay_seconds=60,
+            cache_dir=RECORDINGS,
+            replay_only=replay,
+            min_seconds_between_calls=pause,
+        )
     )
+    embedder = EmbedFailureLog(make_embedder(replay))
     settings = Settings(_env_file=None, review_gross_threshold=env.review_gross_threshold)
 
-    engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine)
+    engine = fresh_database(database_url)
+    rate_limits = RateLimitCounter().attach()  # after the migrations (see attach)
     session = sessionmaker(bind=engine, expire_on_commit=False)()
     seed_supplier_history(session)
     chart = load_chart()
@@ -137,6 +206,7 @@ def run(replay: bool, pause: float) -> dict[str, Any]:
     rows: list[dict[str, Any]] = []
     for label in labels:
         data = (DATA / "invoices" / label["file"]).read_bytes()
+        limited_before = rate_limits.count
         started = time.perf_counter()
         row, state = process_upload_with_state(
             session,
@@ -145,10 +215,17 @@ def run(replay: bool, pause: float) -> dict[str, Any]:
             label["file"],
             data,
             today=lambda: today,
+            embedder=embedder,
             trace_tags=["eval", label.get("split", "dev"), label["file"]]
             + (["replay"] if replay else []),
         )
         wall_ms = (time.perf_counter() - started) * 1000
+        if llm.failures or embedder.failures:
+            session.close()
+            rate_limits.detach()
+            raise ModelCallFailed(
+                f"{label['file']}: " + "; ".join([*llm.failures, *embedder.failures])[:500]
+            )
         choice = state.get("choice")
         accounts = (
             [account_number(c.account) for c in sorted(choice.lines, key=lambda c: c.line)]
@@ -219,6 +296,7 @@ def run(replay: bool, pause: float) -> dict[str, Any]:
                     )
                 ),
                 "wall_ms": round(wall_ms),
+                "rate_limited": rate_limits.count - limited_before,
                 "tool_calls": [t.name for t in state.get("tool_calls", [])],
                 "baseline": {
                     "accounts": base.accounts,
@@ -230,11 +308,14 @@ def run(replay: bool, pause: float) -> dict[str, Any]:
                 },
             }
         )
+    rate_limits.detach()
+    session.close()
     return summarize(rows, llm.model, replay)
 
 
 def summarize(rows: list[dict[str, Any]], model: str, replay: bool) -> dict[str, Any]:
     return {
+        "date": datetime.now(UTC).date().isoformat(),
         "rows": rows,
         "metrics": {split: metrics(select(rows, split)) for split in SPLITS},
         "baseline": {
@@ -396,6 +477,7 @@ def metrics(rows: list[dict[str, Any]]) -> dict[str, Any]:
     llm_ms = [r["llm_ms"] for r in live]
     wall_ms = [r["wall_ms"] for r in live]
     out["live_invoices"] = len(live)
+    out["rate_limited_answers"] = sum(r.get("rate_limited", 0) for r in live)
     out["llm_latency_ms_per_invoice"] = (
         {"p50": percentile(llm_ms, 0.5), "p95": percentile(llm_ms, 0.95)} if live else None
     )
@@ -417,7 +499,11 @@ def latency(x: dict[str, Any], key: str = "llm_latency_ms_per_invoice") -> str:
     lat = x[key]
     if not lat:
         return "not measured (replay)"
-    return f"{lat['p50']:.0f} / {lat['p95']:.0f} ms ({x['live_invoices']} live)"
+    retries = x.get("rate_limited_answers", 0)
+    return (
+        f"{lat['p50']:.0f} / {lat['p95']:.0f} ms ({x['live_invoices']} live, "
+        f"{retries} rate-limit retries)"
+    )
 
 
 def cost(x: dict[str, Any]) -> str:
@@ -444,14 +530,17 @@ DEFINITIONS = """\
   with the tokens of their original call. Query embeddings for tax searches are not
   included ($0.15 per 1M tokens; {searches} searches in this run).
 - **Latency**: only invoices with at least one real model call; model time is the sum of
-  the model calls, wall time the whole pipeline.
+  the model calls, wall time the whole pipeline. Measured on the free tier: when the API
+  answers 429 (rate limit), the SDK waits and retries inside the call, so those waits are
+  in the latency; the number of 429 answers is given beside it.
 - **Held-out**: invoices never used to tune prompts or rules (decisions M4-2).
 """
 
 
-def write_report(result: dict[str, Any]) -> None:
+def write_report(result: dict[str, Any]) -> Path:
     REPORTS.mkdir(exist_ok=True)
-    (REPORTS / "pipeline.json").write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n")
+    stem = "pipeline_replay" if result["replay"] else "pipeline"
+    (REPORTS / f"{stem}.json").write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n")
     m, base = result["metrics"], result["baseline"]
     lines = [
         "# Pipeline evaluation",
@@ -574,22 +663,40 @@ def write_report(result: dict[str, Any]) -> None:
         bad = [k for k, ok in r["fields"].items() if not ok]
         if bad:
             lines.append(f"- {r['file']} ({r['source_type']}, {r['status']}): {', '.join(bad)}")
-    (REPORTS / "pipeline.md").write_text("\n".join(lines) + "\n")
+    path = REPORTS / f"{stem}.md"
+    path.write_text("\n".join(lines) + "\n")
+    return path
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser()
+def database_url() -> str:
+    url = os.environ.get("TEST_DATABASE_URL", "")
+    if not url.startswith("postgresql"):
+        raise SystemExit("Set TEST_DATABASE_URL to a PostgreSQL database (it is emptied).")
+    return url
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--replay", action="store_true", help="use recorded responses only")
     # Free tier: 15 requests per minute. 4.2 s between model calls stays under it.
     parser.add_argument(
         "--pause", type=float, default=4.2, help="minimum seconds between live model calls"
     )
+    parser.add_argument("--files", nargs="*", help="only these invoices (e.g. INV-001.pdf)")
     args = parser.parse_args()
-    result = run(args.replay, args.pause)
+    try:
+        result = run(args.replay, args.pause, database_url(), args.files)
+    except ModelCallFailed as exc:
+        tracing.flush()
+        print(f"Stopped, no report written: {exc}", file=sys.stderr)
+        if not args.replay:
+            print("Answers so far are recorded: run the same command again later.", file=sys.stderr)
+        return 1
     tracing.flush()
-    write_report(result)
-    print((REPORTS / "pipeline.md").read_text())
+    path = write_report(result)
+    print(path.read_text())
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

@@ -209,3 +209,12 @@ Cost per invoice is computed from the tokens of each model call at Google's paid
 
 Live evaluation runs pace each real model call (`GeminiClient(min_seconds_between_calls=4.2)`), not each invoice: an invoice makes 2 to 5 calls (extraction, one per tool round, the answer), so pacing per invoice exceeded the free tier's 15 requests per minute. Cache hits are not delayed, and latency excludes the wait.
 
+## M4-7. One command for the report; the evaluation runs with the tax sources
+`evals/report.py` runs the pipeline with the baseline, the tax questions and the security tests, and writes `evals/reports/summary.md` from their results. By default it replays recorded answers (no network); `--live` calls the API for anything not recorded. CI replays a fixed subset of 10 invoices (one per kind, without a duplicate, whose checks depend on earlier invoices) plus the tax questions and security tests, and fails on a missing recording.
+
+The pipeline evaluation used to run on SQLite without the tax-source index, so `search_tax_rules` always answered "no source indexed" and every reverse-charge invoice lacked a citation. It now runs like the demo recorder: a fresh PostgreSQL database (`TEST_DATABASE_URL`, emptied) with migrations, the demo supplier history and the index snapshot loaded, which is the state of a newly deployed app.
+
+A failed call is not absorbed: the pipeline turns a model error into "send to review", which is right for a user but would count a quota error as a correct routing. The evaluation wraps the model and embedder clients, stops at the first failure without writing a report, and resumes from the recordings on the next run. A replay writes `*_replay.*` files so it never overwrites the live report, whose latencies come from real calls; the summary takes latencies from the last live report when replaying.
+
+Latency on the free tier includes the SDK's retries after HTTP 429 (rate limit), which it does inside the call. The run counts the 429 answers from the SDK's HTTP log and reports them beside the latency. In the first live run on the CI subset, several calls took about 20 s while producing 27 output tokens; whether these were 429 retries was not counted then.
+

@@ -38,10 +38,16 @@ Text PDFs and scans call Gemini (`GEMINI_API_KEY` in `.env`). Factur-X invoices 
 
 ## Evaluation
 
+One command runs the whole evaluation (invoices with the baseline, tax questions, security tests) and writes `evals/reports/summary.md`. It needs PostgreSQL in `TEST_DATABASE_URL` (emptied, then loaded with the tax-source index):
+
 ```bash
-uv run python -m evals.run_pipeline            # real calls, responses recorded in evals/recordings
-uv run python -m evals.run_pipeline --replay   # same numbers from the recordings, no network
+export TEST_DATABASE_URL=postgresql+psycopg://invoice:invoice@localhost:5432/invoice_test
+uv run python -m evals.report                # from recorded model answers, no network
+uv run python -m evals.report --live         # real calls for anything not yet recorded
+uv run python -m evals.report --subset ci    # 10 invoices, as run in CI
 ```
+
+A live run stops at the first quota error without writing a report; the answers so far are recorded, so the same command resumes later.
 
 No results are published yet: see `docs/open_questions.md` (API quota).
 

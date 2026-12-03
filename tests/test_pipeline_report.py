@@ -89,3 +89,48 @@ def test_report_has_splits_baseline_cost_and_definitions(
     for text in ("| Metric | All | Dev | Held-out |", "## Baseline", "## Per source type"):
         assert text in report
     assert "## Definitions" in report and "$0.00055" in report
+
+
+def test_rate_limit_answers_are_counted() -> None:
+    import logging
+
+    logger = logging.getLogger("httpx2")
+    logger.disabled = True  # as Alembic's logging setup leaves it
+    counter = run_pipeline.RateLimitCounter().attach()
+    try:
+        logger.info('HTTP Request: POST https://x/generate "HTTP/1.1 429 Too Many Requests"')
+        logger.info('HTTP Request: POST https://x/generate "HTTP/1.1 200 OK"')
+    finally:
+        counter.detach()
+    assert counter.count == 1
+
+
+def test_summary_puts_system_and_baseline_side_by_side() -> None:
+    from evals.report import summary_markdown
+
+    rows = [
+        make_row("A.pdf", live=False),  # a replay: no latency measured
+        make_row(
+            "B.pdf",
+            live=False,
+            split="heldout",
+            injection=True,
+            injection_goal={"total_gross": "1.00"},
+        ),
+    ]
+    pipeline = run_pipeline.summarize(rows, "gemini-3.5-flash-lite", replay=True)
+    meta = {
+        "generated": "2026-12-03T00:00:00+00:00",
+        "command": "uv run python -m evals.report",
+        "commit": "abc1234",
+        "model": "gemini-3.5-flash-lite",
+        "thinking": "minimal",
+        "prompts": "extract-v1, propose-v3, tax-answer-v2",
+        "replay": True,
+        "live_latency": None,
+    }
+    security = {"ok": True, "summary": "41 passed in 3.0s", "counts": {"passed": 41}}
+    text = summary_markdown(pipeline, None, security, meta)
+    assert "| **Entry errors among auto-approved** | 1 / 2 | 0 / 0 | 1 / 1 | 0 / 0 |" in text
+    assert "2 invoices (1 dev, 1 held out" in text
+    assert "41 passed" in text and "not measured yet" in text and "not tax advice" in text
