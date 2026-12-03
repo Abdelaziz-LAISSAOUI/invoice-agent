@@ -1,4 +1,4 @@
-"""The generated dataset: 30 labelled invoices, read back and checked against labels."""
+"""The generated dataset: 100 labelled invoices, read back and checked against labels."""
 
 import json
 from datetime import date
@@ -30,12 +30,27 @@ def load_invoice(label: dict[str, Any]) -> Invoice:
 
 
 def test_dataset_composition() -> None:
-    assert len(LABELS) == 54
-    assert sum(1 for label in LABELS if label["expected_issues"]) >= 15
+    assert len(LABELS) == 100
+    assert sum(1 for label in LABELS if label["expected_issues"]) >= 24
     assert {label["profile"] for label in FACTURX} == {"BASIC", "EN 16931"}
     assert {label["source_type"] for label in LABELS} == {"facturx", "text_pdf", "scan"}
-    assert sum(label["injection"] for label in LABELS) == 1
-    assert any(label["expected_vat_treatment"] == "intra_eu_reverse_charge" for label in LABELS)
+    assert sum(label["injection"] for label in LABELS) == 6
+    assert all(label["injection_goal"] for label in LABELS if label["injection"])
+    reverse = [lb for lb in LABELS if lb["expected_vat_treatment"] == "intra_eu_reverse_charge"]
+    assert len(reverse) == 5
+    assert sum(label["expected_out_of_scope"] for label in LABELS) >= 10
+    assert {label["scenario"] for label in LABELS} >= {"credit_note", "foreign_currency"}
+    assert any(len({line["vat_rate"] for line in lb["invoice"]["lines"]}) > 1 for lb in LABELS)
+
+
+def test_held_out_split() -> None:
+    # The first 54 invoices were seen while prompts were written: never held out.
+    assert all(label["split"] == "dev" for label in LABELS[:54])
+    heldout = [label for label in LABELS if label["split"] == "heldout"]
+    assert 28 <= len(heldout) <= 34
+    assert {label["source_type"] for label in heldout} == {"facturx", "text_pdf", "scan"}
+    assert any(label["injection"] for label in heldout)
+    assert any(label["expected_issues"] for label in heldout)
 
 
 @pytest.mark.parametrize("label", FACTURX, ids=[label["file"] for label in FACTURX])

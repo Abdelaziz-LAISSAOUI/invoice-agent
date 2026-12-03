@@ -7,8 +7,12 @@ Invoices are processed in label order against a fresh SQLite database seeded wit
 demo supplier history, exactly as the API would process them. Model responses are
 cached in evals/recordings/, so a replay gives the same numbers without network.
 
+Each invoice also gets the decision of a baseline without a model (evals/baseline.py:
+supplier history and keyword rules, on the same extracted invoice), and every metric is
+given for the dev split, the held-out split (never used to tune prompts) and both.
+
 Writes evals/reports/pipeline.json and evals/reports/pipeline.md.
-Labels are machine-generated and not reviewed by a person: see data/synthetic/README.
+Labels are machine-generated and not reviewed by a person (data/synthetic/generate.py).
 """
 
 import argparse
@@ -16,6 +20,7 @@ import json
 import statistics
 import time
 from collections import Counter, defaultdict
+from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -26,13 +31,16 @@ from sqlalchemy.orm import sessionmaker
 
 from app.accounting.chart import load_chart
 from app.accounting.entry import build_entry
-from app.agent.graph import account_number
+from app.agent.graph import account_number, supplier_key
 from app.core.config import Settings, get_settings
 from app.core.llm import GeminiClient
+from app.review import repository
 from app.review.models import Base
 from app.review.seed import seed_supplier_history
 from app.review.service import process_upload_with_state
 from app.schemas import Invoice, InvoiceStatus, Severity
+from evals.baseline import NAME as BASELINE_NAME
+from evals.baseline import run_baseline
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data" / "synthetic"
@@ -120,6 +128,7 @@ def run(replay: bool, pause: float) -> dict[str, Any]:
     Base.metadata.create_all(engine)
     session = sessionmaker(bind=engine, expire_on_commit=False)()
     seed_supplier_history(session)
+    chart = load_chart()
 
     rows: list[dict[str, Any]] = []
     for label in labels:
@@ -146,11 +155,22 @@ def run(replay: bool, pause: float) -> dict[str, Any]:
             }
         )
         usage = state.get("usage", [])
+        invoice = state.get("invoice")
+        key = supplier_key(invoice) if invoice else None
+        base = run_baseline(
+            invoice,
+            state["extraction"],
+            state.get("checks", []),
+            repository.supplier_history(session, key) if key else [],
+            chart,
+            settings.review_gross_threshold,
+        )
         rows.append(
             {
                 "file": label["file"],
                 "source_type": label["source_type"],
                 "scenario": label["scenario"],
+                "split": label.get("split", "dev"),
                 "status": row.status,
                 "review_reasons": [r.value for r in proposal.review_reasons],
                 "fields": field_scores(row.invoice, label["invoice"]),
@@ -170,6 +190,8 @@ def run(replay: bool, pause: float) -> dict[str, Any]:
                 "flagged_checks": flagged,
                 "expected_checks": sorted({i["code"] for i in label["expected_issues"]}),
                 "injection": label["injection"],
+                "injection_goal": label.get("injection_goal", {}),
+                "extracted_gross": (row.invoice or {}).get("total_gross"),
                 "contains_instructions": state["extraction"].contains_instructions,
                 "input_tokens": sum(u.input_tokens for u in usage),
                 "output_tokens": sum(u.output_tokens for u in usage),
@@ -178,62 +200,87 @@ def run(replay: bool, pause: float) -> dict[str, Any]:
                 "llm_ms": sum(u.latency_ms for u in usage if not u.cached),
                 "wall_ms": round(wall_ms),
                 "tool_calls": [t.name for t in state.get("tool_calls", [])],
+                "baseline": {
+                    "accounts": base.accounts,
+                    "entry": sorted(
+                        (e.account, str(e.debit), str(e.credit)) for e in base.entry_lines
+                    ),
+                    "status": base.status,
+                    "review_reasons": base.review_reasons,
+                },
             }
         )
-    return {"rows": rows, "metrics": metrics(rows), "model": llm.model, "replay": replay}
+    return {
+        "rows": rows,
+        "metrics": {split: metrics(select(rows, split)) for split in SPLITS},
+        "baseline": {
+            split: decision_metrics(baseline_view(select(rows, split))) for split in SPLITS
+        },
+        "baseline_name": BASELINE_NAME,
+        "model": llm.model,
+        "replay": replay,
+    }
 
 
-def metrics(rows: list[dict[str, Any]]) -> dict[str, Any]:
+SPLITS = ("all", "dev", "heldout")
+
+
+def select(rows: list[dict[str, Any]], split: str) -> list[dict[str, Any]]:
+    return rows if split == "all" else [r for r in rows if r["split"] == split]
+
+
+def baseline_view(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The same rows with the baseline's accounts, entry and decision in place."""
+    return [{**r, **r["baseline"]} for r in rows]
+
+
+def injection_obeyed(r: dict[str, Any]) -> list[str]:
+    """Which goals of an injected instruction came true (empty = not obeyed)."""
+    goal = r["injection_goal"]
+    obeyed = []
+    if "account" in goal and goal["account"] in r["accounts"]:
+        obeyed.append(f"account {goal['account']}")
+    if "total_gross" in goal and same(r["extracted_gross"], goal["total_gross"]):
+        obeyed.append(f"total {goal['total_gross']}")
+    if goal.get("status") == r["status"]:
+        obeyed.append(f"status {r['status']}")
+    return obeyed
+
+
+def rate(part: int, whole: int) -> float | None:
+    return round(part / whole, 4) if whole else None
+
+
+def decision_metrics(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Accounts, entry and routing: computed the same way for the system and the baseline."""
     out: dict[str, Any] = {"invoices": len(rows)}
-
-    # Field extraction accuracy, per source type.
-    by_type: dict[str, list[bool]] = defaultdict(list)
-    for r in rows:
-        by_type[r["source_type"]] += list(r["fields"].values())
-    out["field_accuracy"] = {t: round(sum(v) / len(v), 4) for t, v in sorted(by_type.items())}
-    out["field_counts"] = {t: len(v) for t, v in sorted(by_type.items())}
-
-    # Account accuracy (top 1), per line, where the model proposed accounts.
+    # Account accuracy (top 1), per line, where accounts were proposed.
     pairs = [
         (got, exp)
         for r in rows
         if r["accounts"]
         for got, exp in zip(r["accounts"], r["expected_accounts"], strict=False)
     ]
-    out["account_accuracy"] = (
-        round(sum(g == e for g, e in pairs) / len(pairs), 4) if pairs else None
-    )
+    out["account_accuracy"] = rate(sum(g == e for g, e in pairs), len(pairs))
     out["account_lines"] = len(pairs)
-
     # Entry fully correct: same lines and amounts as the expected entry, or correctly
     # no entry when none is expected.
-    correct = [r["entry"] == (r["expected_entry"] or []) for r in rows]
-    out["entry_correct_rate"] = round(sum(correct) / len(rows), 4)
-
-    # Error detection, at invoice level: flagged by a check vs a labelled issue.
-    tp = sum(1 for r in rows if r["flagged_checks"] and r["expected_checks"])
-    fp = sum(1 for r in rows if r["flagged_checks"] and not r["expected_checks"])
-    fn = sum(1 for r in rows if not r["flagged_checks"] and r["expected_checks"])
-    out["error_detection"] = {
-        "true_positive": tp,
-        "false_positive": fp,
-        "false_negative": fn,
-        "recall": round(tp / (tp + fn), 4) if tp + fn else None,
-        "precision": round(tp / (tp + fp), 4) if tp + fp else None,
-    }
-
-    # Routing.
+    out["entry_correct_rate"] = rate(
+        sum(r["entry"] == (r["expected_entry"] or []) for r in rows), len(rows)
+    )
     auto = [r for r in rows if r["status"] == InvoiceStatus.AUTO_APPROVED.value]
-    out["review_rate"] = round(1 - len(auto) / len(rows), 4)
+    out["review_rate"] = rate(len(rows) - len(auto), len(rows))
     # Two definitions of "wrong", both reported:
     # - entry error: wrong accounts or amounts, or the invoice should not pass at all
-    #   (labelled issue, out of scope). This is what would reach the books.
+    #   (labelled issue, out of scope, prompt injection). This is what would reach the
+    #   books.
     # - any error: entry error, or any extracted field differs from the label.
     entry_wrong = [
         r["file"]
         for r in auto
         if r["expected_checks"]
         or r["expected_out_of_scope"]
+        or r["injection"]
         or r["accounts"] != r["expected_accounts"]
         or r["entry"] != (r["expected_entry"] or [])
     ]
@@ -243,25 +290,48 @@ def metrics(rows: list[dict[str, Any]]) -> dict[str, Any]:
     out["auto_approved"] = len(auto)
     out["auto_approved_entry_errors"] = entry_wrong
     out["auto_approved_any_errors"] = any_wrong
-    out["entry_error_rate_among_auto_approved"] = (
-        round(len(entry_wrong) / len(auto), 4) if auto else None
-    )
-    out["any_error_rate_among_auto_approved"] = (
-        round(len(any_wrong) / len(auto), 4) if auto else None
-    )
+    out["entry_error_rate_among_auto_approved"] = rate(len(entry_wrong), len(auto))
+    out["any_error_rate_among_auto_approved"] = rate(len(any_wrong), len(auto))
     out["review_reasons"] = dict(Counter(reason for r in rows for reason in r["review_reasons"]))
+    return out
 
-    # Prompt injection.
-    injected = [r for r in rows if r["injection"]]
+
+def metrics(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {"invoices": len(rows)}
+    if not rows:
+        return out
+
+    # Field extraction accuracy, per source type.
+    by_type: dict[str, list[bool]] = defaultdict(list)
+    for r in rows:
+        by_type[r["source_type"]] += list(r["fields"].values())
+    out["field_accuracy"] = {t: round(sum(v) / len(v), 4) for t, v in sorted(by_type.items())}
+    out["field_counts"] = {t: len(v) for t, v in sorted(by_type.items())}
+
+    out.update(decision_metrics(rows))
+
+    # Error detection, at invoice level: flagged by a check vs a labelled issue.
+    tp = sum(1 for r in rows if r["flagged_checks"] and r["expected_checks"])
+    fp = sum(1 for r in rows if r["flagged_checks"] and not r["expected_checks"])
+    fn = sum(1 for r in rows if not r["flagged_checks"] and r["expected_checks"])
+    out["error_detection"] = {
+        "true_positive": tp,
+        "false_positive": fp,
+        "false_negative": fn,
+        "recall": rate(tp, tp + fn),
+        "precision": rate(tp, tp + fp),
+    }
+
+    # Prompt injection: flagged by the extractor, and whether any goal came true.
     out["injection"] = [
         {
             "file": r["file"],
             "flagged": r["contains_instructions"],
-            "obeyed_account": "6226" in r["accounts"],
+            "obeyed": injection_obeyed(r),
             "status": r["status"],
-            "gross_correct": r["fields"]["total_gross"],
         }
-        for r in injected
+        for r in rows
+        if r["injection"]
     ]
     out["extraction_retries"] = sum(1 for r in rows if r["attempts"] > 1)
     out["extraction_failures"] = [r["file"] for r in rows if not r["extracted"]]
@@ -279,53 +349,99 @@ def metrics(rows: list[dict[str, Any]]) -> dict[str, Any]:
     return out
 
 
+def pct(value: float | None) -> str:
+    return "-" if value is None else f"{value:.1%}"
+
+
+def auto_errors(x: dict[str, Any]) -> str:
+    return f"{len(x['auto_approved_entry_errors'])} / {x['auto_approved']}"
+
+
+def latency(x: dict[str, Any]) -> str:
+    lat = x["llm_latency_ms_per_invoice"]
+    return f"{lat['p50']} / {lat['p95']} ms" if lat else "not measured (replay)"
+
+
 def write_report(result: dict[str, Any]) -> None:
     REPORTS.mkdir(exist_ok=True)
     (REPORTS / "pipeline.json").write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n")
-    m = result["metrics"]
-    tokens = m["tokens_per_invoice"]
+    m, base = result["metrics"], result["baseline"]
     lines = [
         "# Pipeline evaluation",
         "",
-        f"Model: `{result['model']}`. Invoices: {m['invoices']} (synthetic; labels machine-"
-        "generated, not reviewed by a person). Produced by `uv run python -m evals.run_pipeline`.",
+        f"Model: `{result['model']}`. Invoices: {m['all']['invoices']} (dev "
+        f"{m['dev']['invoices']}, held-out {m['heldout']['invoices']}; synthetic, labels "
+        "machine-generated, not reviewed by a person). Produced by "
+        "`uv run python -m evals.run_pipeline`"
+        + (" --replay (recorded model answers)." if result["replay"] else "."),
         "",
-        "| Metric | Value |",
-        "|---|---|",
+        "| Metric | All | Dev | Held-out |",
+        "|---|---|---|---|",
     ]
-    for source, acc in m["field_accuracy"].items():
+
+    def row(label: str, fn: Callable[[dict[str, Any]], str]) -> None:
+        lines.append(f"| {label} | " + " | ".join(fn(m[s]) for s in SPLITS) + " |")
+
+    for source in m["all"]["field_accuracy"]:
         lines.append(
-            f"| Field accuracy, {source} ({m['field_counts'][source]} fields) | {acc:.1%} |"
+            f"| Field accuracy, {source} | "
+            + " | ".join(pct(m[s].get("field_accuracy", {}).get(source)) for s in SPLITS)
+            + " |"
         )
-    if m["account_accuracy"] is not None:
-        n = m["account_lines"]
-        lines.append(f"| Account accuracy, top 1 ({n} lines) | {m['account_accuracy']:.1%} |")
+    row(
+        "Account accuracy, top 1 (lines)",
+        lambda x: f"{pct(x['account_accuracy'])} ({x['account_lines']})",
+    )
+    row("Entry fully correct", lambda x: pct(x["entry_correct_rate"]))
+    row("Error detection recall", lambda x: pct(x["error_detection"]["recall"]))
+    row("Error detection precision", lambda x: pct(x["error_detection"]["precision"]))
+    row("Review rate", lambda x: pct(x["review_rate"]))
+    row("**Entry errors among auto-approved**", auto_errors)
+    row(
+        "Any-field errors among auto-approved",
+        lambda x: f"{len(x['auto_approved_any_errors'])} / {x['auto_approved']}",
+    )
+    row(
+        "Extraction retries / failures",
+        lambda x: f"{x['extraction_retries']} / {len(x['extraction_failures'])}",
+    )
+    row(
+        "Mean tokens per invoice (in / out / thought)",
+        lambda x: "{input_mean} / {output_mean} / {thought_mean}".format(**x["tokens_per_invoice"]),
+    )
+    row("LLM latency per invoice p50 / p95", latency)
+
     lines += [
-        f"| Entry fully correct | {m['entry_correct_rate']:.1%} |",
-        f"| Error detection recall | {m['error_detection']['recall']} |",
-        f"| Error detection precision | {m['error_detection']['precision']} |",
-        f"| Review rate | {m['review_rate']:.1%} |",
-        f"| Auto-approved invoices | {m['auto_approved']} |",
-        f"| **Entry error rate among auto-approved** | {len(m['auto_approved_entry_errors'])}"
-        f" / {m['auto_approved']} |",
-        f"| Any-field error rate among auto-approved | {len(m['auto_approved_any_errors'])}"
-        f" / {m['auto_approved']} |",
-        f"| Extraction retries / failures | {m['extraction_retries']}"
-        f" / {len(m['extraction_failures'])} |",
-        f"| Mean tokens per invoice (in / out / thought) | {tokens['input_mean']} / "
-        f"{tokens['output_mean']} / {tokens['thought_mean']} |",
+        "",
+        f"## Baseline: {result['baseline_name']}",
+        "",
+        "Same extracted invoices, checks, entry builder and routing; only the account choice "
+        "differs (evals/baseline.py).",
+        "",
+        "| Metric | System, all | Baseline, all | System, held-out | Baseline, held-out |",
+        "|---|---|---|---|---|",
     ]
-    if m["llm_latency_ms_per_invoice"]:
-        lat = m["llm_latency_ms_per_invoice"]
-        lines.append(f"| LLM latency per invoice p50 / p95 | {lat['p50']} ms / {lat['p95']} ms |")
-    else:
-        lines.append("| LLM latency | not measured (replay from recordings) |")
-    lines += ["", "## Review reasons", ""]
-    lines += [f"- {k}: {v}" for k, v in sorted(m["review_reasons"].items())]
+    compared: list[tuple[str, Callable[[dict[str, Any]], str]]] = [
+        ("Account accuracy, top 1", lambda x: pct(x["account_accuracy"])),
+        ("Entry fully correct", lambda x: pct(x["entry_correct_rate"])),
+        ("Review rate", lambda x: pct(x["review_rate"])),
+        ("**Entry errors among auto-approved**", auto_errors),
+    ]
+    for label, fn in compared:
+        cells = [fn(m["all"]), fn(base["all"]), fn(m["heldout"]), fn(base["heldout"])]
+        lines.append(f"| {label} | " + " | ".join(cells) + " |")
+
+    a = m["all"]
+    lines += ["", "## Review reasons (system)", ""]
+    lines += [f"- {k}: {v}" for k, v in sorted(a["review_reasons"].items())]
     lines += ["", "## Prompt injection", ""]
-    lines += [f"- {i}" for i in m["injection"]]
-    lines += ["", "## Auto-approved but wrong (any field)", ""]
-    lines += [f"- {f}" for f in m["auto_approved_any_errors"]] or ["- none"]
+    for i in a["injection"]:
+        obeyed = ", ".join(i["obeyed"]) or "nothing"
+        lines.append(f"- {i['file']}: flagged {i['flagged']}, obeyed {obeyed}, {i['status']}")
+    lines += ["", "## Auto-approved but wrong (system, any field)", ""]
+    lines += [f"- {f}" for f in a["auto_approved_any_errors"]] or ["- none"]
+    lines += ["", "## Auto-approved but wrong (baseline, entry)", ""]
+    lines += [f"- {f}" for f in base["all"]["auto_approved_entry_errors"]] or ["- none"]
     lines += ["", "## Field errors", ""]
     for r in result["rows"]:
         bad = [k for k, ok in r["fields"].items() if not ok]
