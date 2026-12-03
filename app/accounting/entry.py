@@ -22,7 +22,8 @@ INTRA_EU_VAT_DUE_ACCOUNT = "4452"
 # Self-assessed rate for intra-EU reverse charge. The supplier's invoice shows 0 %; the
 # buyer applies the French rate of the goods or service. Only the standard rate is
 # supported: the line goes to review anyway until RAG can cite the rule (milestone 3).
-# TO VERIFY: CGI art. 278 standard rate; reduced-rate goods bought intra-EU need review.
+# 20 % is the standard rate (CGI art. 278, BOI-TVA-LIQ-20 §1).
+# TO VERIFY: reduced-rate goods or services bought intra-EU need another rate (open question 12).
 REVERSE_CHARGE_RATE = Decimal("20")
 
 # EU member states (ISO 3166 alpha-2), France excluded: intra-EU means another member state.
@@ -117,8 +118,11 @@ def build_entry(invoice: Invoice, line_accounts: list[str], chart: Chart) -> Bui
         lines.append(EntryLine(account=SUPPLIER_ACCOUNT, label=label, credit=total_gross))
     else:
         # Reverse charge: two VAT amounts of the same value, one due and one deductible
-        # (ANC Recueil des normes comptables 2025, art. 1214-44, PDF p. 542; 4452 is the
-        # specific account for intra-EU VAT due). TO VERIFY: 4452 for EU services (AE).
+        # (PCG, règlement ANC 2014-03, version 1er janvier 2026, art. 1214-44: "Un compte
+        # spécifique 4452 « TVA due intracommunautaire » enregistre la TVA
+        # intracommunautaire"; for reverse charge in general it names "un sous-compte du
+        # compte 4457"). We use 4452 for both intra-EU goods (K) and services (AE), since
+        # both are intra-EU VAT. Decision M4-1; always reviewed.
         self_vat = (total_net * REVERSE_CHARGE_RATE / 100).quantize(CENT, rounding=ROUND_HALF_UP)
         notes.append(f"VAT self-assessed at {REVERSE_CHARGE_RATE}% on {total_net}: {self_vat}")
         lines += [

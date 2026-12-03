@@ -22,11 +22,14 @@ from app.validation.identifiers import (
 TOLERANCE = Decimal("0.02")
 CENT = Decimal("0.01")
 
-# Rates for metropolitan France, in percent.
-# Partly verified: service-public.gouv.fr F23567 (checked 18 June 2025) shows 20, 10, 5.5
-# and 2.1 in use and cites CGI arts. 278-0 bis to 279 bis.
-# TO VERIFY: confirm the full list against the CGI on Légifrance. Corsica and overseas
-# departments have other rates and are out of scope.
+# Rates for metropolitan France, in percent. Verified 2026-12-03 against BOFiP (open data,
+# indexed in data/rag): BOI-TVA-LIQ-10 §1 (five main rates: normal, two reduced, particular,
+# zero), BOI-TVA-LIQ-20 §1 (20 %, CGI art. 278), BOI-TVA-LIQ-30 §1 (5.5 % for CGI art.
+# 278-0 bis, other reduced-rate items at 10 %), BOI-TVA-LIQ-40 §1 (2.10 % is the only
+# particular rate in mainland France). Same rates in the law: CGI arts. 278, 278 bis,
+# 278-0 bis, 281 octies until 31 Dec 2026, then CIBS art. L213-151 from 1 Jan 2027
+# (ordonnance 2025-1247), read on Légifrance 2026-12-03. Corsica and overseas
+# departments have other rates (BOI-TVA-GEO) and are out of scope.
 PLAUSIBLE_VAT_RATES = frozenset(Decimal(r) for r in ("20", "10", "5.5", "2.1", "0"))
 
 
@@ -344,7 +347,9 @@ _TAX_HEADER: tuple[tuple[str, Callable[[Invoice], object]], ...] = (
 _TAX_LINE = ("description", "quantity", "unit_price", "vat_rate")
 
 # Commercial-law mentions, not covered by the BOI above.
-# TO VERIFY: Code de commerce L441-9 (payment date) and R123-237 (SIREN) on Légifrance.
+# Verified on Légifrance 2026-12-03: Code de commerce L441-9 I ("La facture mentionne la
+# date à laquelle le règlement doit intervenir", also in the version in force from
+# 2027-01-01) and R123-237 1° (registered companies show their SIREN on invoices).
 _COMMERCIAL_HEADER: tuple[tuple[str, Callable[[Invoice], object]], ...] = (
     ("due_date", lambda i: i.due_date),
     ("supplier.siren", lambda i: i.supplier.siren),
@@ -397,8 +402,11 @@ def check_mandatory(invoice: Invoice, context: CheckContext) -> list[CheckResult
     if not invoice.lines:
         results.append(_result(code, Severity.BLOCKING, "missing: lines"))
     if not invoice.buyer.siren:
-        # TO VERIFY: the buyer SIREN becomes mandatory with the e-invoicing reform
-        # (from 1 Sept 2026 or 2027 depending on the supplier's size). Warn for now.
+        # Mandatory for invoices issued from 1 Sept 2026 by large companies and ETI, and
+        # from 1 Sept 2027 by PME and micro-enterprises (CGI ann. II art. 242 nonies A;
+        # décret 2022-1299 art. 3 as amended by décret 2024-266). The supplier's size is
+        # not on the invoice, so this stays a warning (routes to review). See
+        # docs/open_questions.md #5.
         results.append(_result(code, Severity.WARNING, "buyer.siren missing"))
     return results
 

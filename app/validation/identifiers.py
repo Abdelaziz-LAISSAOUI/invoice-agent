@@ -27,9 +27,11 @@ def siret_is_valid(siret: str) -> bool:
         return False
     if not siren_is_valid(siret[:9]):
         return False
-    # TO VERIFY: La Poste exception. Establishments of La Poste (SIREN 356000000), except
-    # the head office, do not satisfy Luhn; their digit sum must be a multiple of 5.
-    # Source: python-stdnum (stdnum/fr/siret.py), not an official INSEE document.
+    # La Poste exception. Establishments of La Poste (SIREN 356000000), except the head
+    # office, do not satisfy Luhn; their digit sum must be a multiple of 5.
+    # Source: python-stdnum (stdnum/fr/siret.py). No official INSEE text found; checked
+    # 2026-12-03 on six SIRETs published by INSEE (api-avis-situation-sirene.insee.fr):
+    # all fail Luhn and pass the digit-sum rule; the head office passes Luhn.
     if siret.startswith(LA_POSTE_SIREN) and siret != LA_POSTE_HEAD_OFFICE_SIRET:
         return sum(int(c) for c in siret) % 5 == 0
     return luhn_is_valid(siret)
