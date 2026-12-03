@@ -161,8 +161,13 @@ class GeminiClient:
         cache_dir: str | Path | None = None,
         readonly_cache_dirs: Sequence[str | Path] = (),
         replay_only: bool = False,
+        min_seconds_between_calls: float = 0,
     ) -> None:
         self.model = model
+        # Pacing for batch runs (evaluation): wait between real API calls so a
+        # per-minute quota is not exceeded. Cache hits are not delayed.
+        self._min_interval = min_seconds_between_calls
+        self._last_call = 0.0
         self._thinking_level = thinking_level
         self._cache_dir = Path(cache_dir) if cache_dir else None
         self._readonly_dirs = [Path(d) for d in readonly_cache_dirs if d]
@@ -283,6 +288,11 @@ class GeminiClient:
         elif self._replay_only or self._client is None:
             raise ReplayMissError(f"no recorded response for {task} (key {key[:12]})")
         else:
+            wait = self._last_call + self._min_interval - time.monotonic()
+            if wait > 0:
+                time.sleep(wait)
+            self._last_call = time.monotonic()
+            started = time.perf_counter()  # latency excludes the pacing wait
             try:
                 response = self._client.models.generate_content(
                     model=self.model, contents=contents, config=config

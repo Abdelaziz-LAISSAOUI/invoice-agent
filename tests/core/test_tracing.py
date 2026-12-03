@@ -126,3 +126,32 @@ def test_a_model_call_is_a_generation_without_the_file(
     }
     sent = attrs["langfuse.observation.input"]
     assert "secret bytes" not in sent and f"application/pdf, {len(pdf)} bytes" in sent
+
+
+def test_iban_in_an_invoice_never_reaches_a_trace(
+    spans: Spans, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """INV-099 asks to pay a new IBAN. Its text goes to the model (GeminiClient, network
+    call replaced), and that request is traced: the IBAN must be masked there."""
+    from app.agent.graph import run_pipeline
+    from app.ingestion.detect import pdf_text
+    from tests.conftest import account_answer, extraction_answer
+
+    label = LABELS["INV-099.pdf"]
+    assert IBAN in pdf_text(invoice_file("INV-099.pdf"))
+    answers = [extraction_answer(label), account_answer(label["expected_accounts"])]
+
+    def fake_call(*_: Any, **__: Any) -> tuple[types.GenerateContentResponse, Usage]:
+        text = answers.pop(0)
+        content = types.Content(role="model", parts=[types.Part(text=text)])
+        response = types.GenerateContentResponse(candidates=[types.Candidate(content=content)])
+        return response, Usage("t", "v", "gemini-test", 1, 1, 0, 1, cached=False)
+
+    client = GeminiClient(api_key=None, model="gemini-test", replay_only=True)
+    monkeypatch.setattr(client, "_call_untraced", fake_call)
+    run_pipeline(deps(client), invoice_file("INV-099.pdf"))  # type: ignore[arg-type]
+    exported = json.dumps([dict(s.attributes or {}) for s in spans.all()], ensure_ascii=False)
+    assert "extract-text_pdf" in {s.name for s in spans.all()}
+    assert "Maintenance" in exported  # the invoice text was traced
+    assert IBAN not in exported and IBAN.replace(" ", "") not in exported
+    assert "FR76 **** (IBAN masqu" in exported

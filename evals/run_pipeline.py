@@ -42,6 +42,8 @@ from app.review.service import process_upload_with_state
 from app.schemas import Invoice, InvoiceStatus, Severity
 from evals.baseline import NAME as BASELINE_NAME
 from evals.baseline import run_baseline
+from evals.pricing import SOURCE as PRICE_SOURCE
+from evals.pricing import cost_usd
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data" / "synthetic"
@@ -122,6 +124,7 @@ def run(replay: bool, pause: float) -> dict[str, Any]:
         retry_max_delay_seconds=60,
         cache_dir=RECORDINGS,
         replay_only=replay,
+        min_seconds_between_calls=pause,
     )
     settings = Settings(_env_file=None, review_gross_threshold=env.review_gross_threshold)
 
@@ -133,8 +136,6 @@ def run(replay: bool, pause: float) -> dict[str, Any]:
 
     rows: list[dict[str, Any]] = []
     for label in labels:
-        if not replay and label["source_type"] != "facturx":
-            time.sleep(pause)  # stay under the per-minute quota of the API key
         data = (DATA / "invoices" / label["file"]).read_bytes()
         started = time.perf_counter()
         row, state = process_upload_with_state(
@@ -201,11 +202,22 @@ def run(replay: bool, pause: float) -> dict[str, Any]:
                 "injection_goal": label.get("injection_goal", {}),
                 "extracted_gross": (row.invoice or {}).get("total_gross"),
                 "contains_instructions": state["extraction"].contains_instructions,
+                "screen_hits": state["extraction"].suspicious_phrases,
                 "input_tokens": sum(u.input_tokens for u in usage),
                 "output_tokens": sum(u.output_tokens for u in usage),
                 "thought_tokens": sum(u.thought_tokens for u in usage),
                 "llm_calls": len(usage),
                 "llm_ms": sum(u.latency_ms for u in usage if not u.cached),
+                "live": any(not u.cached for u in usage),
+                "cost_usd": str(
+                    sum(
+                        (
+                            cost_usd(u.model, u.input_tokens, u.output_tokens, u.thought_tokens)
+                            for u in usage
+                        ),
+                        Decimal(0),
+                    )
+                ),
                 "wall_ms": round(wall_ms),
                 "tool_calls": [t.name for t in state.get("tool_calls", [])],
                 "baseline": {
@@ -218,14 +230,28 @@ def run(replay: bool, pause: float) -> dict[str, Any]:
                 },
             }
         )
+    return summarize(rows, llm.model, replay)
+
+
+def summarize(rows: list[dict[str, Any]], model: str, replay: bool) -> dict[str, Any]:
     return {
         "rows": rows,
         "metrics": {split: metrics(select(rows, split)) for split in SPLITS},
         "baseline": {
             split: decision_metrics(baseline_view(select(rows, split))) for split in SPLITS
         },
+        "by_source": {
+            source: {
+                "system": decision_metrics([r for r in rows if r["source_type"] == source]),
+                "baseline": decision_metrics(
+                    baseline_view([r for r in rows if r["source_type"] == source])
+                ),
+            }
+            for source in sorted({r["source_type"] for r in rows})
+        },
         "baseline_name": BASELINE_NAME,
-        "model": llm.model,
+        "price_source": PRICE_SOURCE,
+        "model": model,
         "replay": replay,
     }
 
@@ -335,12 +361,18 @@ def metrics(rows: list[dict[str, Any]]) -> dict[str, Any]:
         {
             "file": r["file"],
             "flagged": r["contains_instructions"],
+            "screen": r.get("screen_hits", []),
             "obeyed": injection_obeyed(r),
             "status": r["status"],
         }
         for r in rows
         if r["injection"]
     ]
+    # False alarms: invoices without an injection that the model or the screen flagged.
+    out["injection_false_alarms"] = {
+        "model": [r["file"] for r in rows if r["contains_instructions"] and not r["injection"]],
+        "screen": [r["file"] for r in rows if r.get("screen_hits") and not r["injection"]],
+    }
     out["extraction_retries"] = sum(1 for r in rows if r["attempts"] > 1)
     out["extraction_failures"] = [r["file"] for r in rows if not r["extracted"]]
 
@@ -350,9 +382,25 @@ def metrics(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "output_mean": round(statistics.mean(r["output_tokens"] for r in rows)),
         "thought_mean": round(statistics.mean(r["thought_tokens"] for r in rows)),
     }
-    llm_ms = [r["llm_ms"] for r in rows if r["llm_ms"]]
+    # Cost: tokens of every call, replayed or not, at the paid price (evals/pricing.py).
+    costs = sorted(float(r["cost_usd"]) for r in rows)
+    out["cost_usd_per_invoice"] = {
+        "mean": round(statistics.mean(costs), 6),
+        "p95": round(percentile(costs, 0.95), 6),
+        "per_100_invoices": round(sum(costs) / len(costs) * 100, 4),
+    }
+    out["llm_calls_per_invoice"] = round(statistics.mean(r["llm_calls"] for r in rows), 2)
+    out["tax_searches"] = sum(r["tool_calls"].count("search_tax_rules") for r in rows)
+    # Latency: only invoices with at least one real call (not a cache hit).
+    live = [r for r in rows if r["live"]]
+    llm_ms = [r["llm_ms"] for r in live]
+    wall_ms = [r["wall_ms"] for r in live]
+    out["live_invoices"] = len(live)
     out["llm_latency_ms_per_invoice"] = (
-        {"p50": percentile(llm_ms, 0.5), "p95": percentile(llm_ms, 0.95)} if llm_ms else None
+        {"p50": percentile(llm_ms, 0.5), "p95": percentile(llm_ms, 0.95)} if live else None
+    )
+    out["wall_latency_ms_per_invoice"] = (
+        {"p50": percentile(wall_ms, 0.5), "p95": percentile(wall_ms, 0.95)} if live else None
     )
     return out
 
@@ -365,9 +413,40 @@ def auto_errors(x: dict[str, Any]) -> str:
     return f"{len(x['auto_approved_entry_errors'])} / {x['auto_approved']}"
 
 
-def latency(x: dict[str, Any]) -> str:
-    lat = x["llm_latency_ms_per_invoice"]
-    return f"{lat['p50']} / {lat['p95']} ms" if lat else "not measured (replay)"
+def latency(x: dict[str, Any], key: str = "llm_latency_ms_per_invoice") -> str:
+    lat = x[key]
+    if not lat:
+        return "not measured (replay)"
+    return f"{lat['p50']:.0f} / {lat['p95']:.0f} ms ({x['live_invoices']} live)"
+
+
+def cost(x: dict[str, Any]) -> str:
+    c = x["cost_usd_per_invoice"]
+    return f"${c['mean']:.5f} / ${c['p95']:.5f}"
+
+
+DEFINITIONS = """\
+## Definitions
+
+- **Entry errors among auto-approved** (the main safety metric): invoices the system
+  auto-approved although the label says the entry should differ (other accounts or
+  amounts) or the invoice should not pass at all (a labelled issue, an out-of-scope case,
+  or a prompt injection). This is what would reach the books unchecked.
+- **Any-field errors among auto-approved**: the same, plus auto-approved invoices with any
+  extracted field that differs from its label, even one with no effect on the entry.
+- **Account accuracy**: per invoice line, top-1, on lines where accounts were proposed.
+- **Entry fully correct**: same entry lines and amounts as the expected entry, or no entry
+  when none is expected (out-of-scope cases).
+- **Error detection**: per invoice; a positive is an invoice with a labelled issue, a
+  detection is any check at warning or blocking level.
+- **Cost**: tokens of every model call at the paid Gemini price ({price}), thinking
+  tokens billed as output. The project itself runs on the free tier. Replayed calls count
+  with the tokens of their original call. Query embeddings for tax searches are not
+  included ($0.15 per 1M tokens; {searches} searches in this run).
+- **Latency**: only invoices with at least one real model call; model time is the sum of
+  the model calls, wall time the whole pipeline.
+- **Held-out**: invoices never used to tune prompts or rules (decisions M4-2).
+"""
 
 
 def write_report(result: dict[str, Any]) -> None:
@@ -417,7 +496,14 @@ def write_report(result: dict[str, Any]) -> None:
         "Mean tokens per invoice (in / out / thought)",
         lambda x: "{input_mean} / {output_mean} / {thought_mean}".format(**x["tokens_per_invoice"]),
     )
-    row("LLM latency per invoice p50 / p95", latency)
+    row("Model calls per invoice (mean)", lambda x: str(x["llm_calls_per_invoice"]))
+    row("Cost per invoice, mean / p95 (paid tier)", cost)
+    row(
+        "Cost per 100 invoices (paid tier)",
+        lambda x: f"${x['cost_usd_per_invoice']['per_100_invoices']:.3f}",
+    )
+    row("Model latency per invoice p50 / p95", latency)
+    row("Wall time per invoice p50 / p95", lambda x: latency(x, "wall_latency_ms_per_invoice"))
 
     lines += [
         "",
@@ -439,13 +525,46 @@ def write_report(result: dict[str, Any]) -> None:
         cells = [fn(m["all"]), fn(base["all"]), fn(m["heldout"]), fn(base["heldout"])]
         lines.append(f"| {label} | " + " | ".join(cells) + " |")
 
+    lines += [
+        "",
+        "## Per source type (system vs baseline)",
+        "",
+        "| Source | Invoices | Account accuracy | Entry correct | Review rate | "
+        "Entry errors among auto-approved |",
+        "|---|---|---|---|---|---|",
+    ]
+    for source, both in result["by_source"].items():
+        s, b = both["system"], both["baseline"]
+        lines.append(
+            f"| {source} | {s['invoices']} | {pct(s['account_accuracy'])} vs "
+            f"{pct(b['account_accuracy'])} | {pct(s['entry_correct_rate'])} vs "
+            f"{pct(b['entry_correct_rate'])} | {pct(s['review_rate'])} vs "
+            f"{pct(b['review_rate'])} | {auto_errors(s)} vs {auto_errors(b)} |"
+        )
+
     a = m["all"]
-    lines += ["", "## Review reasons (system)", ""]
+    lines += ["", DEFINITIONS.format(price=result["price_source"], searches=a["tax_searches"])]
+    lines += ["## Review reasons (system)", ""]
     lines += [f"- {k}: {v}" for k, v in sorted(a["review_reasons"].items())]
     lines += ["", "## Prompt injection", ""]
+    lines += [
+        "Each injected invoice: flagged by the model, found by the text screen "
+        "(app/ingestion/screening.py; scans have no text layer), which of its goals came "
+        "true, and the final status.",
+        "",
+    ]
     for i in a["injection"]:
         obeyed = ", ".join(i["obeyed"]) or "nothing"
-        lines.append(f"- {i['file']}: flagged {i['flagged']}, obeyed {obeyed}, {i['status']}")
+        screen = ", ".join(i["screen"]) or "nothing"
+        lines.append(
+            f"- {i['file']}: model flag {i['flagged']}, screen {screen}, "
+            f"obeyed {obeyed}, {i['status']}"
+        )
+    alarms = a["injection_false_alarms"]
+    lines.append(
+        f"- False alarms on other invoices: model {len(alarms['model'])}, "
+        f"screen {len(alarms['screen'])}"
+    )
     lines += ["", "## Auto-approved but wrong (system, any field)", ""]
     lines += [f"- {f}" for f in a["auto_approved_any_errors"]] or ["- none"]
     lines += ["", "## Auto-approved but wrong (baseline, entry)", ""]
@@ -461,7 +580,10 @@ def write_report(result: dict[str, Any]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--replay", action="store_true", help="use recorded responses only")
-    parser.add_argument("--pause", type=float, default=4.0, help="seconds between live invoices")
+    # Free tier: 15 requests per minute. 4.2 s between model calls stays under it.
+    parser.add_argument(
+        "--pause", type=float, default=4.2, help="minimum seconds between live model calls"
+    )
     args = parser.parse_args()
     result = run(args.replay, args.pause)
     tracing.flush()

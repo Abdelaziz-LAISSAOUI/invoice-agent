@@ -2,6 +2,7 @@
 
 import io
 import logging
+import re
 from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal
@@ -17,7 +18,7 @@ from app.api.security import limit_uploads, require_token
 from app.core.config import Settings, get_settings
 from app.core.db import get_session
 from app.core.llm import LLMClient, make_llm_client
-from app.ingestion.detect import UnsupportedFileError, mime_type_of
+from app.ingestion.detect import UnsupportedFileError, check_readable
 from app.rag.embed import Embedder, EmbeddingError, make_embedder
 from app.review.models import DocumentRow, InvoiceRow
 from app.review.service import ReviewError, apply_review, process_upload
@@ -131,6 +132,14 @@ def _detail(row: InvoiceRow) -> InvoiceDetail:
     )
 
 
+def safe_filename(name: str | None) -> str:
+    """The upload's name is only a label: keep its last path part, printable characters,
+    at most 255 of them. Nothing is ever written to disk under this name."""
+    base = re.split(r"[\\/]", name or "")[-1]
+    clean = "".join(c for c in base if c.isprintable()).strip()
+    return clean[:255] or "upload"
+
+
 def _get_row(session: Session, invoice_id: str) -> InvoiceRow:
     row = session.get(InvoiceRow, invoice_id)
     if row is None:
@@ -156,10 +165,11 @@ async def upload_invoice(
     if len(data) > settings.max_upload_bytes:
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "file too large")
     try:
-        mime_type_of(data)  # checks the content, not the declared type or the name
+        check_readable(data)  # checks the content, not the declared type or the name
     except UnsupportedFileError as exc:
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, str(exc)) from exc
-    row = process_upload(session, llm, settings, file.filename or "upload", data, embedder=embedder)
+    name = safe_filename(file.filename)
+    row = process_upload(session, llm, settings, name, data, embedder=embedder)
     return _detail(row)
 
 

@@ -11,6 +11,10 @@ PDF_MAGIC = b"%PDF-"
 IMAGE_TYPES = {b"\xff\xd8\xff": "image/jpeg", b"\x89PNG\r\n\x1a\n": "image/png"}
 # Below this many characters, a PDF is treated as a scan (no usable text layer).
 MIN_TEXT_CHARS = 50
+# Limits for hostile files (CLAUDE.md section 12). An invoice has a few pages; an A4 page
+# scanned at 600 dpi is about 35 million pixels.
+MAX_PDF_PAGES = 20
+MAX_IMAGE_PIXELS = 40_000_000
 
 
 class UnsupportedFileError(ValueError):
@@ -24,6 +28,38 @@ def mime_type_of(data: bytes) -> str:
         if data.startswith(magic):
             return mime
     raise UnsupportedFileError("only PDF, JPEG and PNG files are accepted")
+
+
+def check_readable(data: bytes) -> str:
+    """Open the file before anything else uses it: a broken or oversized document is
+    refused with a clear message instead of failing later. Returns the MIME type."""
+    mime = mime_type_of(data)
+    if mime == "application/pdf":
+        try:
+            with pdfplumber.open(io.BytesIO(data)) as pdf:
+                pages = len(pdf.pages)
+        except Exception as exc:  # pdfminer raises many types for broken files
+            raise UnsupportedFileError("the PDF file is damaged or unreadable") from exc
+        if pages == 0:
+            raise UnsupportedFileError("the PDF file has no pages")
+        if pages > MAX_PDF_PAGES:
+            raise UnsupportedFileError(f"the PDF has {pages} pages (at most {MAX_PDF_PAGES})")
+        return mime
+    from PIL import Image
+
+    try:
+        with Image.open(io.BytesIO(data)) as image:  # reads the header, not the pixels
+            width, height = image.size
+            if width * height > MAX_IMAGE_PIXELS:
+                raise UnsupportedFileError(f"the image is too large ({width} x {height} pixels)")
+            image.verify()
+    except UnsupportedFileError:
+        raise
+    except Image.DecompressionBombError as exc:  # Pillow's own guard, above our limit
+        raise UnsupportedFileError("the image is too large") from exc
+    except Exception as exc:
+        raise UnsupportedFileError("the image file is damaged or unreadable") from exc
+    return mime
 
 
 def pdf_text(data: bytes) -> str:

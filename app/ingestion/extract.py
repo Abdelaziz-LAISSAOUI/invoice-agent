@@ -13,6 +13,7 @@ from app.ingestion.prompts import (
     EXTRACTION_USER_FILE,
     EXTRACTION_USER_TEXT,
 )
+from app.ingestion.screening import invoice_text, suspicious_phrases
 from app.schemas import Invoice, SourceType
 
 MAX_ATTEMPTS = 2  # one retry on schema failure (CLAUDE.md section 7)
@@ -28,7 +29,9 @@ class ExtractionOutcome:
     errors: list[str] = field(default_factory=list)
     usage: list[Usage] = field(default_factory=list)
     document_type: str = "invoice"
-    contains_instructions: bool = False
+    contains_instructions: bool = False  # the model's flag
+    # Found by the deterministic screen (app/ingestion/screening.py), whatever the model says.
+    suspicious_phrases: list[str] = field(default_factory=list)
     prompt_version: str | None = None
 
 
@@ -44,11 +47,16 @@ def extract_invoice(data: bytes, llm: LLMClient) -> ExtractionOutcome:
             outcome.invoice = read_facturx(data)
         except FacturXError as exc:
             outcome.errors.append(str(exc))
+        else:
+            # No model reads a Factur-X, but its text fields reach the account prompt.
+            outcome.suspicious_phrases = suspicious_phrases(invoice_text(outcome.invoice))
         return outcome
 
     if source_type == SourceType.TEXT_PDF:
         outcome.method = "pdfplumber+llm"
-        parts: list[str | FilePart] = [EXTRACTION_USER_TEXT.format(text=pdf_text(data))]
+        text = pdf_text(data)
+        outcome.suspicious_phrases = suspicious_phrases(text)
+        parts: list[str | FilePart] = [EXTRACTION_USER_TEXT.format(text=text)]
     else:
         outcome.method = "vision-llm"
         parts = [FilePart(data=data, mime_type=mime_type_of(data)), EXTRACTION_USER_FILE]
