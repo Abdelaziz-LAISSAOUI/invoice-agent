@@ -182,11 +182,16 @@ def show_citations(citations: list[dict[str, Any]]) -> None:
         return
     st.markdown("**Sources** (quotes checked against the retrieved text)")
     for c in citations:
-        paragraph = f" § {c['paragraph']}" if c.get("paragraph") else ""
+        if c["source"] == "Légifrance":
+            part = f", {c['paragraph']}" if c.get("paragraph") else ""
+            until = f" au {c['valid_until']}" if c.get("valid_until") else ""
+            version = f"version en vigueur du {c['publication_date']}{until}"
+        else:
+            part = f" § {c['paragraph']}" if c.get("paragraph") else ""
+            version = f"version du {c['publication_date']}"
         st.markdown(
             f"> {c['quoted_passage']}\n\n"
-            f"[{c['document_id']}{paragraph}]({c['url']}) — {c['source']}, "
-            f"version du {c['publication_date']}"
+            f"[{c['document_id']}{part}]({c['url']}) — {c['source']}, {version}"
         )
 
 
@@ -340,9 +345,10 @@ mentions, duplicates, dates, buyer), proposes a balanced journal entry with acco
 the Plan comptable général, and sends doubtful cases to a person. Every decision is logged.
 
 - Model: Gemini (`gemini-3.5-flash-lite`) for extraction, account choice and VAT
-  justification. Citations come from **BOFiP-Impôts** (DGFiP, open data, Licence Ouverte
-  v2.0); each quote is checked in code against the retrieved passage, and its version
-  date is shown.
+  justification. Citations come from **Légifrance** (CGI, CIBS, Code de commerce; DILA)
+  and **BOFiP-Impôts** (DGFiP), both open data under the Licence Ouverte v2.0; each
+  quote is checked in code against the retrieved passage, and its version dates are
+  shown.
 - Amounts, checks, balancing and routing: plain Python.
 - "Auto-approved" only marks a status. Nothing is posted to any accounting software.
 - **Demo with synthetic data. Not tax or accounting advice.**

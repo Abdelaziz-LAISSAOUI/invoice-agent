@@ -6,6 +6,11 @@ Lawyers cite "BOI-TVA-DED-30-30-20 § 10", so one chunk is one numbered paragrap
 its heading path kept for context and display. Text before the first number becomes an
 "intro" chunk. A paragraph longer than `MAX_CHARS` is split at element boundaries, since
 the embedding model takes about 2,000 tokens per text.
+
+Law articles from Légifrance (`chunk_article`) are cited as "CGI art. 283, 2": an
+article under `ARTICLE_WHOLE_CHARS` is one chunk; a longer one is split at its highest
+level of numbered parts (I., A., 1., a.) that occurs at least twice. Each chunk keeps the
+dates of its version, so retrieval can tell which text applied on a given date.
 """
 
 import re
@@ -17,6 +22,8 @@ from lxml.etree import ParserError
 from lxml.html import HtmlElement
 from pydantic import BaseModel
 
+from app.rag.legifrance import SOURCE_NAME as LEGIFRANCE
+from app.rag.legifrance import LegalArticle
 from app.rag.sources import SOURCE_NAME, BofipDocument
 
 MAX_CHARS = 4000
@@ -29,8 +36,9 @@ class Chunk(BaseModel):
     document_id: str
     title: str
     section_path: list[str]
-    paragraph: str | None  # BOFiP paragraph number, None for the intro
-    publication_date: date
+    paragraph: str | None  # BOFiP paragraph number or article part ("2 bis"); None if whole
+    publication_date: date  # start of validity of this version
+    valid_until: date | None = None  # end of validity (exclusive); None if not known
     url: str
     text: str
 
@@ -147,6 +155,77 @@ def chunk_document(doc: BofipDocument) -> list[Chunk]:
                     paragraph=number,
                     publication_date=doc.publication_date,
                     url=doc.url,
+                    text=piece,
+                )
+            )
+    return chunks
+
+
+# --- Law articles (Légifrance) --------------------------------------------------------
+
+ARTICLE_WHOLE_CHARS = 2000
+_SUFFIX = r"(?: (?:bis|ter|quater|quinquies|sexies|septies|octies|nonies|decies))?"
+_DASH = "[-\u2013\u2014]"  # hyphen, en dash, em dash
+# Part markers at the start of a block, from the highest level down: "I. -", "A. -",
+# "2 bis." (or "1 Le ..." without the dot, as in CGI art. 269), "a bis.".
+PART_LEVELS = (
+    re.compile(rf"^(?P<m>[IVX]+{_SUFFIX})\s?\.?\s?{_DASH}"),
+    re.compile(rf"^(?P<m>[A-H]{_SUFFIX})\.\s?{_DASH}"),
+    re.compile(rf"^(?P<m>\d+{_SUFFIX})(?:\.|\s(?=[A-ZÀ-Ý]))"),
+    re.compile(rf"^(?P<m>[a-z]{_SUFFIX})\.\s"),
+)
+# A part that only says it was repealed: "a ter. (Abrogé) ;".
+_REPEALED = re.compile(rf"^\S+(?: \S+)?\.?\s*{_DASH}?\s*\(Abrog[ée]s?[^)]*\)\s*[;.]?$")
+
+
+def article_parts(blocks: list[str]) -> list[tuple[str | None, list[str]]]:
+    """Group an article's text blocks under its highest repeated level of part markers."""
+    for level in PART_LEVELS:
+        if sum(1 for b in blocks if level.match(b)) >= 2:
+            parts: list[tuple[str | None, list[str]]] = [(None, [])]
+            for block in blocks:
+                match = level.match(block)
+                if match:
+                    parts.append((match["m"], []))
+                parts[-1][1].append(block)
+            return [(marker, texts) for marker, texts in parts if texts]
+    return [(None, blocks)]
+
+
+def chunk_article(article: LegalArticle) -> list[Chunk]:
+    try:
+        # Légifrance separates some lines with <br/>: keep a space there ("assujetti. Le").
+        source = re.sub(r"<br\s*/?>", " ", article.html or "<p></p>")
+        root = lxml_html.fragment_fromstring(source, create_parent="div")
+    except ParserError:
+        return []
+    blocks = [text for _kind, text in _blocks(root)]
+    if not blocks:
+        return []
+    total = sum(len(b) for b in blocks)
+    parts = [(None, blocks)] if total <= ARTICLE_WHOLE_CHARS else article_parts(blocks)
+    code_title = article.code if article.code.startswith("Code") else f"Code {article.code}"
+    chunks: list[Chunk] = []
+    for marker, texts in parts:
+        if len(texts) == 1 and _REPEALED.match(texts[0]):
+            continue
+        if marker is None and len(parts) > 1:
+            marker = "intro"
+        base = article.document_id + (f", {marker}" if marker else "")
+        pieces = _split(texts)
+        for i, piece in enumerate(pieces, start=1):
+            suffix = f" ({i})" if len(pieces) > 1 else ""
+            chunks.append(
+                Chunk(
+                    chunk_id=f"{base}{suffix} [{article.start.isoformat()}]",
+                    source=LEGIFRANCE,
+                    document_id=article.document_id,
+                    title=f"{code_title} - article {article.num}",
+                    section_path=article.section_path[-3:],
+                    paragraph=marker,
+                    publication_date=article.start,
+                    valid_until=article.end,
+                    url=article.url,
                     text=piece,
                 )
             )

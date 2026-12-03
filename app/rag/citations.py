@@ -79,6 +79,7 @@ def check_claims(
                     paragraph=chunk.paragraph,
                     url=chunk.url,
                     publication_date=chunk.publication_date.isoformat(),
+                    valid_until=chunk.valid_until.isoformat() if chunk.valid_until else None,
                     quoted_passage=claim.quote.strip(),
                 )
             )

@@ -38,7 +38,8 @@ class Citation(BaseModel):
     url: str
     publication_date: str
     quoted_passage: str
-    paragraph: str | None = None  # BOFiP paragraph number ("§ 10")
+    paragraph: str | None = None  # BOFiP paragraph number ("§ 10") or article part ("2 bis")
+    valid_until: str | None = None  # end of this version of a law article, if known
 
 
 class ReviewReason(StrEnum):

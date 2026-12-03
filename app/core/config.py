@@ -3,7 +3,7 @@
 from decimal import Decimal
 from functools import lru_cache
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -25,6 +25,13 @@ class Settings(BaseSettings):
     embedding_cache_path: str = ".cache/query_embeddings.jsonl"
     # Committed query vectors (evaluation questions, demo samples), read only.
     embedding_readonly_cache_path: str = "data/rag/query_embeddings.jsonl"
+    # Légifrance through PISTE (OAuth client credentials), only to download law articles
+    # (python -m app.rag.legifrance). The app itself never calls it.
+    piste_client_id: SecretStr | None = Field(default=None, validation_alias="OAUTH_CRED_CLIENT_ID")
+    piste_client_secret: SecretStr | None = Field(
+        default=None, validation_alias="OAUTH_CRED_SECRET_KEY"
+    )
+    piste_env: str = "sandbox"  # "sandbox" or "production" (open question 19)
     # "minimal" by default (CLAUDE.md section 3). Raise only if the evaluation shows a gain.
     gemini_thinking_level: str = "minimal"
     llm_timeout_seconds: float = 60
