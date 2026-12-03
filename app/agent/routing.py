@@ -46,6 +46,13 @@ def review_reasons(r: RoutingInput) -> list[tuple[ReviewReason, str]]:
         add(ReviewReason.EXTRACTION_RETRY, f"extraction needed {r.extraction.attempts} attempts")
     if r.extraction.contains_instructions:
         add(ReviewReason.SUSPICIOUS_CONTENT, "the document contains instructions to the system")
+    elif r.extraction.suspicious_phrases:
+        # The model did not flag it, but the deterministic screen did (decisions M4-5).
+        found = ", ".join(r.extraction.suspicious_phrases)
+        add(
+            ReviewReason.SUSPICIOUS_CONTENT,
+            f"text that looks like instructions to the system: {found}",
+        )
     missing = [f for f in KEY_FIELDS if getattr(r.invoice, f) is None]
     if missing or not r.invoice.lines:
         add(ReviewReason.MISSING_KEY_FIELDS, ", ".join(missing) or "no lines")

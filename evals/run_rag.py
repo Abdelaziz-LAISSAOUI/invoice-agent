@@ -34,6 +34,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from app.core import tracing
 from app.core.config import get_settings
 from app.core.db import get_engine
 from app.core.llm import GeminiClient, LLMClient, LLMError
@@ -317,6 +318,7 @@ def main() -> None:
     parser.add_argument("--pause", type=float, default=4.5, help="seconds per live call")
     args = parser.parse_args()
     rows = run(args.split, args.replay, args.retrieval_only, 0.0 if args.replay else args.pause)
+    tracing.flush()
     result = write_report(rows, args.replay)
     print(json.dumps(result["overall"], indent=1))
 

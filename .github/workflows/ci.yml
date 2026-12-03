@@ -39,6 +39,11 @@ jobs:
           set -o pipefail
           uv run pytest -rs | tee pytest.log
           ! grep -q "TEST_DATABASE_URL not set" pytest.log
+      # Small evaluation from recorded model answers (CLAUDE.md section 14): 10 invoices,
+      # the tax questions and the security tests, with no API call. Fails if a recording
+      # is missing.
+      - name: Evaluation (recorded answers)
+        run: uv run python -m evals.report --subset ci
       # The committed dataset must match what the generator produces (hashes excluded,
       # since the factur-x library stamps a timestamp into each PDF).
       - name: Dataset is up to date

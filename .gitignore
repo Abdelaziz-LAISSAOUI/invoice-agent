@@ -12,3 +12,5 @@ __pycache__/
 
 # Replay check of the RAG evaluation (the live report is evals/reports/rag.*)
 evals/reports/rag_replay.*
+evals/reports/pipeline_replay.*
+evals/reports/summary_ci.md

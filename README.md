@@ -38,12 +38,28 @@ Text PDFs and scans call Gemini (`GEMINI_API_KEY` in `.env`). Factur-X invoices 
 
 ## Evaluation
 
+One command runs the whole evaluation (invoices with the baseline, tax questions, security tests) and writes `evals/reports/summary.md`. It needs PostgreSQL in `TEST_DATABASE_URL` (emptied, then loaded with the tax-source index):
+
 ```bash
-uv run python -m evals.run_pipeline            # real calls, responses recorded in evals/recordings
-uv run python -m evals.run_pipeline --replay   # same numbers from the recordings, no network
+export TEST_DATABASE_URL=postgresql+psycopg://invoice:invoice@localhost:5432/invoice_test
+uv run python -m evals.report                # from recorded model answers, no network
+uv run python -m evals.report --live         # real calls for anything not yet recorded
+uv run python -m evals.report --subset ci    # 10 invoices, as run in CI
 ```
 
+A live run stops at the first quota error without writing a report; the answers so far are recorded, so the same command resumes later.
+
 No results are published yet: see `docs/open_questions.md` (API quota).
+
+The pipeline report compares the system with a baseline that uses no model for the account choice (supplier history, then keyword search in the chart of accounts; `evals/baseline.py`), and gives each metric for the dev and the held-out invoices.
+
+## Security
+
+Invoice content is treated as untrusted data. Besides the model's own flag, a plain-Python screen looks for instructions in the text it reads (`app/ingestion/screening.py`), and the arithmetic checks and supplier history catch an injection's effect even if the model obeys it: `tests/security` runs a scripted "compromised" model on every injected invoice and checks none is auto-approved. Damaged, oversized or too-long files are refused before processing. Details and limits: `docs/decisions.md` (M4-5).
+
+## Tracing
+
+With `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_BASE_URL` in `.env`, each processed invoice becomes one Langfuse trace: a span per graph step, a generation per Gemini call (model, prompt version, tokens, latency, cache hit) and one observation per tool call. Values are masked (IBANs, e-mail addresses) and files are never sent, only their type and size. Without the keys, or with `TRACING_ENABLED=false` (as in the tests), nothing is sent.
 
 ## Synthetic data
 

@@ -1,7 +1,8 @@
-"""Seed demo supplier history: past approved accounts for 6 of the 8 domestic suppliers.
+"""Seed demo supplier history: past approved accounts for 8 of the 14 domestic suppliers.
 
-Without history every supplier is new, so every invoice would go to review. Two
-suppliers (the bookshop and the press publisher) stay new on purpose.
+Without history every supplier is new, so every invoice would go to review. The others
+(bookshop, press publisher, the mixed-rate stationer, hotel, restaurant, insurer) stay
+new on purpose.
 Demo data only, built from the synthetic labels. Idempotent.
 
 Run:  uv run python -m app.review.seed
@@ -24,6 +25,9 @@ SEEDED_SUPPLIERS = (
     "Cabinet Vernet Conseil",
     "Télécom Horizon SA",
     "Taxis Confluence SAS",
+    # Milestone 4 suppliers (INV-055..100).
+    "Outillage Pro Lyonnais SARL",
+    "SCI Les Pentes",
 )
 
 

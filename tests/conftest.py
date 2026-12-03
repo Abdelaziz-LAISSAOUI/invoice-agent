@@ -1,6 +1,7 @@
 """Shared fixtures: an in-memory SQLite database and helpers to script the fake LLM."""
 
 import json
+import os
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -9,6 +10,9 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
+
+# Tests never send traces, even with Langfuse keys in .env (set before settings load).
+os.environ["TRACING_ENABLED"] = "false"
 
 from app.core.llm import ScriptedTurn
 from app.review.models import Base

@@ -32,6 +32,7 @@ from pydantic import BaseModel
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import sessionmaker
 
+from app.core import tracing
 from app.core.config import Settings, get_settings
 from app.core.llm import GeminiClient, LLMClient, LLMError, LLMResult, Part, SchemaError, ToolSpec
 from app.rag import snapshot
@@ -190,6 +191,7 @@ def main() -> int:
         return 1
     count = len(list(DEMO_CACHE.glob("*.json")))
     print(f"\nOK: {count} recorded answers in {DEMO_CACHE.relative_to(ROOT)}")
+    tracing.flush()
     return 0
 
 
