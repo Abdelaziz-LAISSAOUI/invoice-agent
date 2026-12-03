@@ -27,6 +27,7 @@ import argparse
 import json
 import logging
 import os
+import re
 import statistics
 import sys
 import time
@@ -60,6 +61,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data" / "synthetic"
 RECORDINGS = Path(__file__).parent / "recordings" / "pipeline"
 HTTP_LOGGERS = ("httpx", "httpx2")
+RETRIED_STATUS = re.compile(r"HTTP/[\d.]+ (429|5\d\d)\b")
 REPORTS = Path(__file__).parent / "reports"
 
 HEADER_FIELDS = (
@@ -126,8 +128,10 @@ class ModelCallFailed(RuntimeError):
 
 
 class RateLimitCounter(logging.Handler):
-    """Counts HTTP 429 answers (rate limit). The SDK retries them with a backoff inside
-    the call, so they add to the measured latency without failing the call."""
+    """Counts answers the SDK retries with a backoff inside the call: HTTP 429 (rate
+    limit) and 5xx (server overloaded). They add to the measured latency without failing
+    the call. (Until 2026-12-03 only 429 was counted; that day's live run had 22 HTTP 503
+    answers, counted from its log: decisions M4-8.)"""
 
     def __init__(self) -> None:
         super().__init__(level=logging.INFO)
@@ -148,7 +152,7 @@ class RateLimitCounter(logging.Handler):
             logging.getLogger(name).removeHandler(self)
 
     def emit(self, record: logging.LogRecord) -> None:
-        if " 429 " in record.getMessage():
+        if RETRIED_STATUS.search(record.getMessage()):
             self.count += 1
 
 
@@ -502,7 +506,7 @@ def latency(x: dict[str, Any], key: str = "llm_latency_ms_per_invoice") -> str:
     retries = x.get("rate_limited_answers", 0)
     return (
         f"{lat['p50']:.0f} / {lat['p95']:.0f} ms ({x['live_invoices']} live, "
-        f"{retries} rate-limit retries)"
+        f"{retries} retried 429/5xx answers)"
     )
 
 
@@ -531,8 +535,8 @@ DEFINITIONS = """\
   included ($0.15 per 1M tokens; {searches} searches in this run).
 - **Latency**: only invoices with at least one real model call; model time is the sum of
   the model calls, wall time the whole pipeline. Measured on the free tier: when the API
-  answers 429 (rate limit), the SDK waits and retries inside the call, so those waits are
-  in the latency; the number of 429 answers is given beside it.
+  answers 429 (rate limit) or 5xx (overloaded), the SDK waits and retries inside the call,
+  so those waits are in the latency; the number of such answers is given beside it.
 - **Held-out**: invoices never used to tune prompts or rules (decisions M4-2).
 """
 

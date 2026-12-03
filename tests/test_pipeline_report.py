@@ -99,10 +99,12 @@ def test_rate_limit_answers_are_counted() -> None:
     counter = run_pipeline.RateLimitCounter().attach()
     try:
         logger.info('HTTP Request: POST https://x/generate "HTTP/1.1 429 Too Many Requests"')
+        logger.info('HTTP Request: POST https://x/generate "HTTP/1.1 503 Service Unavailable"')
         logger.info('HTTP Request: POST https://x/generate "HTTP/1.1 200 OK"')
+        logger.info('HTTP Request: POST https://x/generate "HTTP/1.1 400 Bad Request"')
     finally:
         counter.detach()
-    assert counter.count == 1
+    assert counter.count == 2
 
 
 def test_summary_puts_system_and_baseline_side_by_side() -> None:

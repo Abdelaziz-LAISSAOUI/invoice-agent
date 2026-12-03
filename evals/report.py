@@ -176,8 +176,8 @@ def summary_markdown(
     if latency and latency.get("model"):
         lines.append(
             f"| Latency p50 / p95, model / whole pipeline ({latency['invoices']} live "
-            f"invoices, {latency['date']}; {latency.get('rate_limited', 0)} rate-limit "
-            f"retries included) | {latency['model']['p50']:.0f} / "
+            f"invoices, {latency['date']}; {latency.get('rate_limited', 0)} retried "
+            f"429/5xx answers included) | {latency['model']['p50']:.0f} / "
             f"{latency['model']['p95']:.0f} ms, {latency['wall']['p50']:.0f} / "
             f"{latency['wall']['p95']:.0f} ms | |"
         )
