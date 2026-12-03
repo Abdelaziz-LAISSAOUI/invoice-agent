@@ -39,6 +39,7 @@ from app.core.llm import LLMClient, LLMError, ToolCallRecord, Usage
 from app.ingestion.extract import ExtractionOutcome, extract_invoice
 from app.rag.citations import CitationClaim, check_claims
 from app.rag.service import TaxSearch, no_tax_search
+from app.rag.store import in_force
 from app.schemas import (
     CheckResult,
     Citation,
@@ -134,14 +135,17 @@ def checked_citations(
     notes = [f"citation of {r.claim.chunk_id} dropped: {r.reason}" for r in rejected]
     out = []
     for citation in accepted:
-        version = date.fromisoformat(citation.publication_date)
-        in_force = invoice_date is None or version <= invoice_date
-        if not in_force:
+        start = date.fromisoformat(citation.publication_date)
+        end = date.fromisoformat(citation.valid_until) if citation.valid_until else None
+        applies = invoice_date is None or in_force(start, end, invoice_date)
+        if not applies and invoice_date is not None and invoice_date < start:
             notes.append(
-                f"{citation.document_id}: this version applies from {version}, after the "
+                f"{citation.document_id}: this version applies from {start}, after the "
                 "invoice date; the earlier version is not indexed"
             )
-        out.append((citation, in_force))
+        elif not applies:
+            notes.append(f"{citation.document_id}: this version ended on {end}, before the invoice")
+        out.append((citation, applies))
     return out, notes
 
 

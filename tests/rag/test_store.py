@@ -18,7 +18,15 @@ from sqlalchemy import Engine, create_engine, text
 
 from app.rag.chunking import Chunk
 from app.rag.embed import HashEmbedder
-from app.rag.store import DEFAULT_MODE, fetch_chunks, load_index, rrf, search, text_search
+from app.rag.store import (
+    DEFAULT_MODE,
+    Hit,
+    fetch_chunks,
+    load_index,
+    rrf,
+    search,
+    text_search,
+)
 
 ROOT = Path(__file__).parents[2]
 
@@ -69,6 +77,39 @@ CHUNKS = [
 ]
 
 
+def law(cid: str, doc: str, text_: str, start: date, end: date | None) -> Chunk:
+    return Chunk(
+        chunk_id=cid,
+        source="Légifrance",
+        document_id=doc,
+        title=f"Code - article {doc}",
+        section_path=["Taux"],
+        paragraph=None,
+        publication_date=start,
+        valid_until=end,
+        url=f"https://www.legifrance.gouv.fr/codes/article_lc/{doc}",
+        text=text_,
+    )
+
+
+# The same rule before and after the 2027 recodification (open question 20).
+CGI_278 = law(
+    "CGI art. 278 [2014-01-01]",
+    "CGI art. 278",
+    "Le taux normal de la taxe sur la valeur ajoutée est fixé à 20 %.",
+    date(2014, 1, 1),
+    date(2027, 1, 1),
+)
+CIBS_151 = law(
+    "CIBS art. L213-151 [2027-01-01]",
+    "CIBS art. L213-151",
+    "Taux normal : niveau en métropole 20 %.",
+    date(2027, 1, 1),
+    None,
+)
+CHUNKS += [CGI_278, CIBS_151]
+
+
 @pytest.fixture(scope="module")
 def engine() -> Iterator[Engine]:
     assert PG_URL
@@ -94,7 +135,7 @@ def test_loading_the_same_version_twice_is_a_no_op(engine: Engine) -> None:
     vectors = HashEmbedder().embed([c.text_for_embedding() for c in CHUNKS], "document")
     assert load_index(engine, CHUNKS, vectors, version="test-v1") is False
     with engine.connect() as conn:
-        assert conn.execute(text("SELECT count(*) FROM rag_chunks")).scalar() == 3
+        assert conn.execute(text("SELECT count(*) FROM rag_chunks")).scalar() == len(CHUNKS)
 
 
 @pg
@@ -116,7 +157,9 @@ def test_french_full_text_matches_inflected_words(engine: Engine) -> None:
 def test_full_text_ors_the_words_of_a_question(engine: Engine) -> None:
     with engine.connect() as conn:
         ids = text_search(conn, "quel taux pour les livres scolaires ?", limit=5)
-    assert ids == ["BOI-TVA-LIQ-30-10-40 §1"]
+    # "livres" and "taux" both match the books chunk; the law chunks only match "taux".
+    assert ids[0] == "BOI-TVA-LIQ-30-10-40 §1"
+    assert "BOI-TVA-DED-30-30-20 §10" not in ids  # shares no word with the question
 
 
 @pg
@@ -155,3 +198,33 @@ def test_in_force_flag_compares_the_version_date(engine: Engine) -> None:
         [hit] = search(conn, HashEmbedder(), "autoliquide", k=1, mode="text")
     assert hit.in_force_at(date(2026, 11, 1))
     assert not hit.in_force_at(date(2025, 1, 1))
+
+
+@pg
+def test_law_versions_are_filtered_by_the_invoice_date(engine: Engine) -> None:
+    def ids(as_of: date | None) -> set[str]:
+        with engine.connect() as conn:
+            hits = search(conn, HashEmbedder(), "taux normal", k=10, as_of=as_of)
+        return {h.chunk.chunk_id for h in hits}
+
+    assert CGI_278.chunk_id in ids(date(2026, 11, 1))
+    assert CIBS_151.chunk_id not in ids(date(2026, 11, 1))  # not yet in force
+    assert CIBS_151.chunk_id in ids(date(2027, 2, 1))
+    assert CGI_278.chunk_id not in ids(date(2027, 2, 1))  # repealed on 2027-01-01
+    assert {CGI_278.chunk_id, CIBS_151.chunk_id} <= ids(None)  # no date: everything
+
+
+@pg
+def test_a_newer_bofip_version_is_kept_and_flagged(engine: Engine) -> None:
+    # BOFiP publishes only the version in force: the older one is not there to replace it.
+    with engine.connect() as conn:
+        hits = search(conn, HashEmbedder(), "autoliquide", k=10, as_of=date(2025, 1, 1))
+    bofip = next(h for h in hits if h.chunk.chunk_id == "BOI-TVA-DECLA-10-10-20 §50")
+    assert not bofip.in_force_at(date(2025, 1, 1))
+
+
+def test_in_force_uses_both_ends_of_the_version() -> None:
+    hit = Hit(CGI_278, 1.0, None, 1)
+    assert hit.in_force_at(date(2026, 12, 31))
+    assert not hit.in_force_at(date(2027, 1, 1))  # the end date is exclusive
+    assert not hit.in_force_at(date(2013, 12, 31))

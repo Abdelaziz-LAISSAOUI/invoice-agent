@@ -28,6 +28,7 @@ import argparse
 import json
 import statistics
 import time
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -85,8 +86,9 @@ def percentile(values: list[float], q: float) -> float:
     return ordered[min(len(ordered) - 1, round(q * (len(ordered) - 1)))]
 
 
-def judge(llm: LLMClient, question: str, reference: str, answer: str) -> Judgement:
-    return llm.generate(
+def judge(llm: LLMClient, question: str, reference: str, answer: str) -> tuple[Judgement, bool]:
+    """The verdict, and whether the call reached the API (for pacing)."""
+    result = llm.generate(
         task="tax-judge",
         prompt_version=JUDGE_PROMPT_VERSION,
         system=JUDGE_SYSTEM,
@@ -95,7 +97,14 @@ def judge(llm: LLMClient, question: str, reference: str, answer: str) -> Judgeme
             f"<answer>{answer}</answer>"
         ],
         schema=Judgement,
-    ).value
+    )
+    return result.value, not any(u.cached for u in result.usage)
+
+
+def pace(live_calls: int, seconds_per_call: float) -> None:
+    """Stay under the free tier's 15 requests per minute: a cached call costs nothing."""
+    if live_calls:
+        time.sleep(live_calls * seconds_per_call)
 
 
 def previous_rows() -> dict[str, dict[str, Any]]:
@@ -106,7 +115,7 @@ def previous_rows() -> dict[str, dict[str, Any]]:
     return {r["id"]: r for r in json.loads(path.read_text(encoding="utf-8"))["rows"]}
 
 
-def run(split: str, replay: bool, retrieval_only: bool) -> list[dict[str, Any]]:
+def run(split: str, replay: bool, retrieval_only: bool, pause: float = 0.0) -> list[dict[str, Any]]:
     s = get_settings()
     key = None if replay else (s.gemini_api_key.get_secret_value() if s.gemini_api_key else None)
     embedder = GeminiEmbedder(
@@ -133,7 +142,10 @@ def run(split: str, replay: bool, retrieval_only: bool) -> list[dict[str, Any]]:
     with get_engine().connect() as conn:
         for q in load_questions(split):
             row: dict[str, Any] = {k: q[k] for k in ("id", "split", "answerable")}
-            hits_by_mode = {m: search(conn, embedder, q["question"], k=K, mode=m) for m in MODES}
+            as_of = date.fromisoformat(q["as_of"])  # the law in force on that day
+            hits_by_mode = {
+                m: search(conn, embedder, q["question"], k=K, mode=m, as_of=as_of) for m in MODES
+            }
             if q["answerable"]:
                 row["retrieval"] = {
                     m: retrieval_scores(h, q["expected_chunks"]) for m, h in hits_by_mode.items()
@@ -165,14 +177,24 @@ def run(split: str, replay: bool, retrieval_only: bool) -> list[dict[str, Any]]:
                 row["rejected"] = [f"{r.claim.chunk_id}: {r.reason}" for r in answer.rejected]
                 row["tokens_in"] = sum(u.input_tokens for u in answer.usage)
                 row["tokens_out"] = sum(u.output_tokens for u in answer.usage)
+                live = sum(1 for u in answer.usage if not u.cached)
                 if q["answerable"] and answer.supported:
-                    verdict = judge(llm, q["question"], q["expected_answer"], answer.answer)
+                    try:
+                        verdict, judged_live = judge(
+                            llm, q["question"], q["expected_answer"], answer.answer
+                        )
+                    except LLMError as exc:
+                        row["error"] = f"judge: {str(exc)[:200]}"
+                        rows.append(row)
+                        continue
+                    live += judged_live
                     row["correct"], row["judge_reason"] = verdict.correct, verdict.reason
                 elif q["answerable"]:
                     row["correct"], row["judge_reason"] = False, "abstained"
                 else:
                     row["correct"] = not answer.supported
                     row["judge_reason"] = "abstained" if row["correct"] else "answered"
+                pace(live, pause)
             rows.append(row)
     return rows
 
@@ -291,8 +313,10 @@ def main() -> None:
     parser.add_argument("--split", choices=("dev", "heldout", "all"), default="all")
     parser.add_argument("--replay", action="store_true", help="recorded calls only")
     parser.add_argument("--retrieval-only", action="store_true", help="no generation call")
+    # Free tier: 15 generation requests per minute (429 measured 2026-12-03).
+    parser.add_argument("--pause", type=float, default=4.5, help="seconds per live call")
     args = parser.parse_args()
-    rows = run(args.split, args.replay, args.retrieval_only)
+    rows = run(args.split, args.replay, args.retrieval_only, 0.0 if args.replay else args.pause)
     result = write_report(rows, args.replay)
     print(json.dumps(result["overall"], indent=1))
 

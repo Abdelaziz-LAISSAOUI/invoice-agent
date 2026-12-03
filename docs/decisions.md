@@ -144,3 +144,37 @@ The agent calls `search_tax_rules` only for non-standard lines (reverse charge, 
 
 ## M3-7. RAG evaluation design
 `evals/datasets/tax_questions.jsonl`: 56 questions a bookkeeper asks about supplier invoices, each with the BOFiP paragraphs that answer it and a short reference answer, including 4 the indexed sources do not cover (press, corporate tax, Corsica, CA3 deadline) to measure abstention. Every third question is held out and never used to tune prompts. The questions and labels were drafted by the model from the passages and are marked `reviewed: false`: they need a person's check before the numbers mean much. `evals/run_rag.py` compares full-text, vector and hybrid retrieval (hit@5, recall@5, MRR@5), then answers from the top 5 passages of the default mode (vectors, M3-8) and measures citation validity, answers with a valid citation, abstention and correctness. Correctness is judged by the same model, which is a stated limitation; rows are written to the report for spot-checks. Query vectors are committed (`data/rag/query_embeddings.jsonl`) and model answers recorded, so a replay needs no network. Latency counts only calls that reached the API (a cached answer keeps the latency measured when it was recorded), and `--replay` writes `rag_replay.*` so a check never overwrites the live report. Answers vary between live runs: in one earlier run the Corsica question (q55) was answered from BOI-TVA-LIQ-20 §1, which does state the 20 % rate for Corsica, so its "not covered" label needs a person's review.
+
+## M4-1. Intra-EU VAT due goes to 4452, for goods and services
+The PCG (règlement ANC 2014-03, version 1 January 2026, art. 1214-44) says "Un compte spécifique 4452 « TVA due intracommunautaire » enregistre la TVA intracommunautaire", and, for self-assessment in general, "une TVA à payer dans un sous-compte du compte 4457 ; et une TVA à récupérer dans un sous-compte du compte 4456". Both intra-EU acquisitions of goods (category K) and services from an EU supplier (category AE) are intra-EU VAT, so the specific account 4452 is used for both, with 44566 (a sub-account of 4456) for the deductible side. A firm that prefers a 4457 sub-account for services can change `INTRA_EU_VAT_DUE_ACCOUNT`; these invoices always go to review anyway.
+
+## M3-9. Law articles from Légifrance, in every version that applies today or later
+BOFiP is the administration's commentary; the law it comments is now indexed too (CLAUDE.md section 11). `app/rag/legifrance.py` fetches 18 hand-picked articles (`SELECTED`: rates, reverse charge, intra-EU acquisitions, place of supply of services, chargeable event, deduction and its exclusions, invoicing, VAT franchise, Code de commerce L441-9) through the PISTE API (sandbox, open question 19). For each, it keeps the version in force today and any version already published for a later date.
+
+The CGI VAT articles are repealed on 1 January 2027 and moved to the CIBS (ordonnance 2025-1247, open question 20). Picking CIBS numbers by hand would be guesswork, so the CIBS articles are the ones Légifrance itself links to the selected articles as successors ("concordance"): 168 CIBS article versions in force from 2027. In total, 191 article versions and 262 chunks. The raw articles are committed (`data/rag/legifrance_articles.jsonl`) so the index can be rebuilt without PISTE credentials.
+
+Each chunk keeps its validity range (`publication_date`, `valid_until`; migration 0004). Légifrance writes "no end date" as 2999-01-01 or 2222-02-22 (repeal announced, date not fixed); both become `None`. Search takes the invoice date (`as_of`): it skips versions that had ended by then, and law versions that start after it, since their predecessor is indexed. BOFiP keeps only the version in force, so a newer BOFiP version is still returned and flagged (M3-6). A citation supports the VAT treatment only if its version applied on the invoice date, now checked on both ends of the range.
+
+A short article is one chunk. A long one (over 2,000 characters) is split at its highest level of numbered parts (I., A., 1., a.) that occurs at least twice, so a chunk is what a lawyer cites: "CGI art. 283, 2". Parts that only say "(Abrogé)" are dropped. The version's start date is in the chunk id, because two versions of the same article can both be indexed (C. com. L441-9 now and from 2027).
+
+## M3-10. The index build reuses the BOFiP part of the snapshot
+`python -m app.rag.build` takes BOFiP chunks and vectors from the committed snapshot unless `--refresh-bofip` is given. Adding a source then changes nothing else, so the before/after evaluation compares like with like, and only the new chunks use embedding quota (262 texts here).
+
+## M3-11. Effect of the law articles, measured
+`uv run python -m evals.run_rag`, 2026-12-03, before (BOFiP only, 56 questions) and after (BOFiP + Légifrance, 68 questions: 12 new ones answered by law articles, 4 of them dated 2027). Retrieval now filters by each question's date (`as_of`).
+
+| | Before | After |
+|---|---|---|
+| Vector hit@5, original 52 answerable questions | 84.6 % | 80.8 % |
+| Correct answers, original 52 answerable | 45 / 52 | 46 / 52 |
+| Correct answers, 12 new law questions | - | 12 / 12 |
+| Vector hit@5, 12 new law questions | - | 83 % |
+| Abstention on the 4 uncovered questions | 4 / 4 | 4 / 4 |
+| Citation validity (all claims) | 98 % | 96 % |
+
+The retrieval drop on the original questions comes from two questions (q22 right to deduct, q24 chargeable event): the law article stating the rule (CGI art. 271, I and art. 269, 2) now takes the slot of the expected BOFiP paragraph. Their labels list only BOFiP and were not changed after seeing the results; both answers stay correct. The one answer that changed on the original set (q13) cites BOFiP, so it is run-to-run variation, not an effect of the new source. 18 of the 69 valid citations are law articles. Two rejected claims quoted fewer than 30 characters of a short CIBS article (q64, q66): the rule stands, the answer still had another valid citation.
+
+Known failure: q65 (2027, reverse charge) retrieves CGI art. 283, 2 instead of CIBS L215-5, because Légifrance gives art. 283 no repeal date yet (open question 20). The answer is right in substance but cites the CGI for a 2027 invoice. Same model judges correctness (limitation); labels drafted by the model.
+
+The free tier also limits generation to 15 requests per minute: `run_rag` now waits 4.5 s per live call (`--pause`) and records a failed judge call as a row error instead of stopping.
+

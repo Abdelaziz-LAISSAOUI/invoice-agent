@@ -53,7 +53,10 @@ def test_supported_answer_keeps_only_checked_citations() -> None:
 
 def test_passages_are_shown_with_their_id_and_version() -> None:
     prompt = passages_for_prompt([hit("BOI-TVA-LIQ-30-20-10-20 §10")])
-    assert '<passage chunk_id="BOI-TVA-LIQ-30-20-10-20 §10" version="2025-01-01">' in prompt
+    assert (
+        '<passage chunk_id="BOI-TVA-LIQ-30-20-10-20 §10" source="BOFiP-Impôts" '
+        'valid_from="2025-01-01" valid_until="">'
+    ) in prompt
     assert TEXT in prompt
 
 
@@ -95,7 +98,9 @@ def test_dataset_is_well_formed() -> None:
     assert {q["split"] for q in questions} == {"dev", "heldout"}
     for q in questions:
         assert q["answerable"] == bool(q["expected_chunks"])
-        assert all(c.startswith("BOI-TVA-") for c in q["expected_chunks"])
+        assert all(
+            c.startswith(("BOI-TVA-", "CGI ", "CIBS ", "C. com. ")) for c in q["expected_chunks"]
+        )
     assert DATASET.name == "tax_questions.jsonl"
 
 

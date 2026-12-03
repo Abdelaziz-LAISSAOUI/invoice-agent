@@ -38,6 +38,6 @@ def make_tax_search(conn: Connection, embedder: Embedder, k: int = TOP_K) -> Tax
     def tax_search(query: str, as_of: date) -> list[Hit] | None:
         if not loaded:
             return None
-        return search(conn, embedder, query, k=k)
+        return search(conn, embedder, query, k=k, as_of=as_of)
 
     return tax_search

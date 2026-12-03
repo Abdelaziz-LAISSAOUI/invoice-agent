@@ -14,11 +14,12 @@ from app.rag.citations import CitationClaim, RejectedClaim, check_claims
 from app.rag.store import Hit
 from app.schemas import Citation
 
-ANSWER_PROMPT_VERSION = "tax-answer-v1"
+ANSWER_PROMPT_VERSION = "tax-answer-v2"
 
 ANSWER_SYSTEM = """\
 You answer VAT questions for a French accounting firm, in French, using only the
-passages from BOFiP-Impôts given in <passages>.
+passages given in <passages>: articles of law from Légifrance (CGI, CIBS, Code de
+commerce) and the administration's commentary from BOFiP-Impôts.
 
 Rules:
 - If the passages answer the question, set "supported" to true, answer in one or two
@@ -51,7 +52,8 @@ def passages_for_prompt(hits: list[Hit]) -> str:
         c = hit.chunk
         path = " > ".join(c.section_path)
         blocks.append(
-            f'<passage chunk_id="{c.chunk_id}" version="{c.publication_date}">\n'
+            f'<passage chunk_id="{c.chunk_id}" source="{c.source}" '
+            f'valid_from="{c.publication_date}" valid_until="{c.valid_until or ""}">\n'
             f"{c.title}\n{path}\n{c.text}\n</passage>"
         )
     return "<passages>\n" + "\n".join(blocks) + "\n</passages>"

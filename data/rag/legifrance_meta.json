@@ -1,0 +1,28 @@
+{
+  "source": "Légifrance",
+  "publisher": "DILA",
+  "licence": "Licence Ouverte v2.0 (Etalab), DILA",
+  "api": "PISTE Légifrance (sandbox)",
+  "downloaded_at": "2026-12-03T09:36:45+00:00",
+  "selected": [
+    "CGI art. 256 bis",
+    "CGI art. 258 C",
+    "CGI art. 259",
+    "CGI art. 269",
+    "CGI art. 271",
+    "CGI art. 278",
+    "CGI art. 278-0 bis",
+    "CGI art. 278 bis",
+    "CGI art. 278 quater",
+    "CGI art. 279",
+    "CGI art. 281 octies",
+    "CGI art. 283",
+    "CGI art. 289",
+    "CGI art. 289 bis",
+    "CGI art. 293 B",
+    "CGI ann. II art. 206",
+    "CGI ann. II art. 242 nonies A",
+    "C. com. art. L441-9"
+  ],
+  "article_versions": 191
+}

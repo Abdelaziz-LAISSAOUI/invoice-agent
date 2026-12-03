@@ -1,24 +1,58 @@
 {
-  "source": "BOFiP-Impôts",
-  "publisher": "DGFiP",
-  "dataset": "https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/bofip-vigueur",
-  "licence": "Licence Ouverte v2.0 (Etalab)",
-  "dataset_modified": "2026-11-26T03:00:58.474000+00:00",
-  "downloaded_at": "2026-12-01T09:32:39+00:00",
-  "prefixes": [
-    "BOI-TVA-LIQ",
-    "BOI-TVA-DED",
-    "BOI-TVA-DECLA-30-20",
-    "BOI-TVA-DECLA-10-10-20",
-    "BOI-TVA-DECLA-10-20",
-    "BOI-TVA-CHAMP-10-10-40-20",
-    "BOI-TVA-CHAMP-20-30",
-    "BOI-TVA-CHAMP-20-50",
-    "BOI-TVA-BASE-20"
+  "sources": [
+    {
+      "source": "BOFiP-Impôts",
+      "publisher": "DGFiP",
+      "dataset": "https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/bofip-vigueur",
+      "licence": "Licence Ouverte v2.0 (Etalab)",
+      "dataset_modified": "2026-11-26T03:00:58.474000+00:00",
+      "downloaded_at": "2026-12-01T09:32:39+00:00",
+      "prefixes": [
+        "BOI-TVA-LIQ",
+        "BOI-TVA-DED",
+        "BOI-TVA-DECLA-30-20",
+        "BOI-TVA-DECLA-10-10-20",
+        "BOI-TVA-DECLA-10-20",
+        "BOI-TVA-CHAMP-10-10-40-20",
+        "BOI-TVA-CHAMP-20-30",
+        "BOI-TVA-CHAMP-20-50",
+        "BOI-TVA-BASE-20"
+      ],
+      "document_count": 131,
+      "embedding_model": "gemini-embedding-001"
+    },
+    {
+      "source": "Légifrance",
+      "publisher": "DILA",
+      "licence": "Licence Ouverte v2.0 (Etalab), DILA",
+      "api": "PISTE Légifrance (sandbox)",
+      "downloaded_at": "2026-12-03T09:36:45+00:00",
+      "selected": [
+        "CGI art. 256 bis",
+        "CGI art. 258 C",
+        "CGI art. 259",
+        "CGI art. 269",
+        "CGI art. 271",
+        "CGI art. 278",
+        "CGI art. 278-0 bis",
+        "CGI art. 278 bis",
+        "CGI art. 278 quater",
+        "CGI art. 279",
+        "CGI art. 281 octies",
+        "CGI art. 283",
+        "CGI art. 289",
+        "CGI art. 289 bis",
+        "CGI art. 293 B",
+        "CGI ann. II art. 206",
+        "CGI ann. II art. 242 nonies A",
+        "C. com. art. L441-9"
+      ],
+      "article_versions": 191,
+      "chunk_count": 262
+    }
   ],
-  "document_count": 131,
   "embedding_model": "gemini-embedding-001",
-  "chunk_count": 2377,
+  "chunk_count": 2639,
   "dim": 768,
-  "version": "8e672819cb45bcba67671ad83f7d68925d131bf2c8de59abbc3d4b74e4d68b2a"
+  "version": "f9aba9a9c7ed0b0a451bd7253ae37ef408f3d141a19360fc81b4ab30a0eaddb0"
 }
