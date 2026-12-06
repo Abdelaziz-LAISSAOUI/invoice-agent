@@ -13,7 +13,8 @@ Runs, in order:
 3. the security tests (tests/security: hostile files, the text screen, a model that
    obeys every injected instruction);
 
-then writes evals/reports/summary.md from their results. Every number in it comes from
+then writes evals/reports/summary.md from their results (summary_replay.md for a replay,
+summary_ci.md for the CI subset). Every number in it comes from
 those runs. In replay mode, latencies cannot be measured: they are taken from the last
 live report, with its date.
 
@@ -284,7 +285,11 @@ def main() -> int:
         "live_latency": live_latency(),
     }
     text = summary_markdown(pipeline, rag, security, meta)
-    name = "summary.md" if args.subset == "all" else "summary_ci.md"
+    # A replay never overwrites the committed live summary (like pipeline_replay.*).
+    if args.subset != "all":
+        name = "summary_ci.md"
+    else:
+        name = "summary_replay.md" if replay else "summary.md"
     REPORTS.mkdir(exist_ok=True)
     (REPORTS / name).write_text(text, encoding="utf-8")
     print(text)

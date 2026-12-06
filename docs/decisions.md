@@ -230,3 +230,9 @@ Latency on the free tier includes the SDK's retries after HTTP 429 (rate limit),
 - **Latency is not representative.** Model time per invoice was 15 s at the median and 38 s at p95. The run's log shows 22 HTTP 503 answers ("overloaded") that the SDK retried inside the calls; the counter then only looked for 429 and reported 0, and it now counts 5xx too. Some single calls took about 20 s for a short answer. The cost per invoice (USD 0.0025 at the paid price) does not depend on this.
 - **Limits**: synthetic data and labels drafted by a model, not checked by an accountant; one run, no repetition, so no confidence interval; 31 held-out invoices is a small sample (one error changes a rate by 3 points).
 
+
+## M5-1. Without a key, the app runs on recorded answers
+A fresh `docker compose up` has no `.env`, so no Gemini key. Before this, building the model client failed and every upload returned HTTP 500, including the seven demo samples whose answers are committed in `data/demo_cache`. `make_llm_client` and `make_embedder` now fall back to replay mode when the key is missing (one warning in the log): the samples are processed exactly as recorded, and any other invoice that needs the model goes to review (`extraction_failed` or `no_valid_entry`) instead of failing. Measured on a fresh clone on 2026-12-06: the stack built and started in 270 s, and the seven samples gave the same statuses as `evals.record_demo --check`. Factur-X extraction needs no key; the account proposal for a non-sample Factur-X does.
+
+## M5-2. A full replay writes `summary_replay.md`
+`evals/reports/summary.md` is the committed result of the live run that the README quotes. A replay (`uv run python -m evals.report`) used to overwrite it with the same metrics but replay metadata, so a stranger checking the numbers would have changed a committed file. It now writes `summary_replay.md` (ignored by Git), like `pipeline_replay.*` and `rag_replay.*` (M4-7).

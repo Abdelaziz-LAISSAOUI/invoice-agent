@@ -178,3 +178,24 @@ def test_readonly_cache_is_read_but_never_written(tmp_path: Path) -> None:
     assert miss.value.account == "6064" and len(models.requests) == 1
     assert sorted(demo.iterdir()) == before  # the new answer went to the writable cache
     assert len(list(scratch.iterdir())) == 1
+
+
+def test_without_a_key_the_app_runs_on_recordings_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A stranger's first `docker compose up` has no key: the demo samples must still work.
+    from app.core import config
+    from app.core.llm import make_llm_client
+    from app.rag.embed import make_embedder
+
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    settings = config.Settings(
+        _env_file=None, llm_cache_dir="", llm_demo_cache_dir=str(tmp_path), embedding_cache_path=""
+    )
+    monkeypatch.setattr(config, "get_settings", lambda: settings)
+
+    llm = make_llm_client()
+    assert isinstance(llm, GeminiClient) and llm._client is None
+    with pytest.raises(ReplayMissError):
+        llm.generate(task="t", prompt_version="v1", system="s", parts=["x"], schema=Answer)
+    assert make_embedder()._client is None  # type: ignore[attr-defined]

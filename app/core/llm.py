@@ -13,6 +13,7 @@ in code. Two implementations:
 committed answers for the demo samples (data/demo_cache).
 """
 
+import functools
 import hashlib
 import json
 import logging
@@ -465,11 +466,20 @@ class FakeLLMClient:
         raise LLMError("fake: script has no final answer")
 
 
+@functools.cache
+def _warn_no_key() -> None:
+    logger.warning("GEMINI_API_KEY is not set: recorded answers only")
+
+
 def make_llm_client() -> LLMClient:
     from app.core.config import get_settings
 
     settings = get_settings()
     key = settings.gemini_api_key.get_secret_value() if settings.gemini_api_key else None
+    # Without a key the app still runs on recorded answers (the demo samples); any other
+    # model call fails and the pipeline sends that invoice to review.
+    if not key and not settings.llm_replay_only:
+        _warn_no_key()
     return GeminiClient(
         api_key=key,
         model=settings.gemini_model,
@@ -479,5 +489,5 @@ def make_llm_client() -> LLMClient:
         retry_max_delay_seconds=settings.llm_retry_max_delay_seconds,
         cache_dir=settings.llm_cache_dir or None,
         readonly_cache_dirs=[settings.llm_demo_cache_dir] if settings.llm_demo_cache_dir else [],
-        replay_only=settings.llm_replay_only,
+        replay_only=settings.llm_replay_only or not key,
     )
