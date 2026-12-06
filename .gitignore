@@ -14,3 +14,4 @@ __pycache__/
 evals/reports/rag_replay.*
 evals/reports/pipeline_replay.*
 evals/reports/summary_ci.md
+evals/reports/summary_replay.md

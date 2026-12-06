@@ -170,12 +170,14 @@ def make_embedder(*, replay_only: bool | None = None) -> Embedder:
     from app.core.config import get_settings
 
     s = get_settings()
+    key = s.gemini_api_key.get_secret_value() if s.gemini_api_key else None
     replay = s.llm_replay_only if replay_only is None else replay_only
+    # Without a key, only recorded query vectors are available (see make_llm_client).
     return GeminiEmbedder(
-        api_key=s.gemini_api_key.get_secret_value() if s.gemini_api_key else None,
+        api_key=key,
         model=s.gemini_embedding_model,
         dim=s.gemini_embedding_dim,
         cache_path=s.embedding_cache_path or None,
         readonly_cache_paths=[p for p in (s.embedding_readonly_cache_path,) if p],
-        replay_only=replay,
+        replay_only=replay or not key,
     )
