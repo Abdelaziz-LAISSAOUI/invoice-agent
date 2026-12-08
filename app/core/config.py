@@ -68,6 +68,9 @@ class Settings(BaseSettings):
     # (the free Gemini tier allows 500 requests a day; one upload uses 1 to 4).
     uploads_per_minute_per_client: int = 5
     uploads_per_day: int = 60
+    # Tax questions: one generation and one embedding call each (decisions M5-3).
+    questions_per_minute_per_client: int = 5
+    questions_per_day: int = 100
 
     database_url: str = "postgresql+psycopg://invoice:invoice@localhost:5432/invoice"
 

@@ -74,3 +74,33 @@ def limit_uploads(
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS, "daily demo limit reached, try again tomorrow"
         )
+
+
+class DailyCounter:
+    """Events per UTC day, in memory (one instance, like the limiter above)."""
+
+    def __init__(self) -> None:
+        self.day: str = ""
+        self.count = 0
+
+    def allow(self, limit: int, today: str | None = None) -> bool:
+        today = today or datetime.now(UTC).date().isoformat()
+        if today != self.day:
+            self.day, self.count = today, 0
+        if self.count >= limit:
+            return False
+        self.count += 1
+        return True
+
+
+question_limiter = SlidingWindowLimiter()
+question_day = DailyCounter()
+
+
+def limit_questions(request: Request, settings: Annotated[Settings, Depends(get_settings)]) -> None:
+    if not question_limiter.allow(client_key(request), settings.questions_per_minute_per_client):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "too many questions, wait a minute")
+    if not question_day.allow(settings.questions_per_day):
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS, "daily demo limit reached, try again tomorrow"
+        )

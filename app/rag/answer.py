@@ -1,17 +1,22 @@
 """Answer a VAT question from retrieved passages, with checked citations.
 
 Used by the RAG evaluation (evals/run_rag.py) to measure citation validity and answer
-correctness on its own, apart from the invoice pipeline. The model sees only the
-retrieved passages; code then checks every citation (app/rag/citations.py).
+correctness on its own, apart from the invoice pipeline, and by the demo's "Tax
+questions" page (app/api/tax.py). The model sees only the retrieved passages; code then
+checks every citation (app/rag/citations.py).
 """
 
 from dataclasses import dataclass, field
+from datetime import date
 
 from pydantic import BaseModel, Field
+from sqlalchemy import Connection
 
 from app.core.llm import LLMClient, Usage
 from app.rag.citations import CitationClaim, RejectedClaim, check_claims
-from app.rag.store import Hit
+from app.rag.embed import Embedder
+from app.rag.service import TOP_K, index_is_loaded
+from app.rag.store import DEFAULT_MODE, Hit, search
 from app.schemas import Citation
 
 ANSWER_PROMPT_VERSION = "tax-answer-v2"
@@ -70,3 +75,21 @@ def answer_question(llm: LLMClient, question: str, hits: list[Hit]) -> CheckedAn
     value = result.value
     accepted, rejected = check_claims(value.citations, {h.chunk.chunk_id: h.chunk for h in hits})
     return CheckedAnswer(value.supported, value.answer, accepted, rejected, result.usage)
+
+
+class IndexNotLoadedError(RuntimeError):
+    """No tax source is loaded in the database."""
+
+
+def ask(
+    conn: Connection, llm: LLMClient, embedder: Embedder, question: str, as_of: date
+) -> tuple[list[Hit], CheckedAnswer]:
+    """Retrieve the top passages in force on `as_of`, then answer with checked citations.
+
+    Same retrieval as the evaluation (default mode, top 5), so an evaluated question
+    asked with its `as_of` date sends the model the same request.
+    """
+    if not index_is_loaded(conn):
+        raise IndexNotLoadedError("no tax source is loaded")
+    hits = search(conn, embedder, question, k=TOP_K, mode=DEFAULT_MODE, as_of=as_of)
+    return hits, answer_question(llm, question, hits)

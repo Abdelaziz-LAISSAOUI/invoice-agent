@@ -1,0 +1,38 @@
+[
+  {
+    "id": "q02",
+    "question": "Un repas d'affaires pris sur place au restaurant : quel taux de TVA ?",
+    "as_of": "2026-11-01",
+    "note": "Rate for a business meal"
+  },
+  {
+    "id": "q13",
+    "question": "Peut-on déduire la TVA sur l'achat d'une voiture de tourisme pour un commercial ?",
+    "as_of": "2026-11-01",
+    "note": "VAT deduction on a company car"
+  },
+  {
+    "id": "q17",
+    "question": "Peut-on récupérer la TVA sur des cadeaux offerts à des clients ?",
+    "as_of": "2026-11-01",
+    "note": "VAT on gifts to clients"
+  },
+  {
+    "id": "q37",
+    "question": "Quelle mention doit porter la facture lorsque c'est le client qui est redevable de la TVA ?",
+    "as_of": "2026-11-01",
+    "note": "Invoice mention for reverse charge"
+  },
+  {
+    "id": "q58",
+    "question": "Un consultant établi en Allemagne facture une prestation de conseil à une entreprise française : qui doit acquitter la TVA ?",
+    "as_of": "2026-11-01",
+    "note": "Consulting invoiced by a German firm"
+  },
+  {
+    "id": "q52",
+    "question": "Quel est le taux normal de l'impôt sur les sociétés ?",
+    "as_of": "2026-11-01",
+    "note": "Out of scope: the sources do not cover it"
+  }
+]

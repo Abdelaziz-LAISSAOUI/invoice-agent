@@ -10,7 +10,7 @@ An accounting firm receives supplier invoices as e-invoices (Factur-X), PDFs and
 4. **Justify** the VAT treatment with citations from BOFiP-Impôts and the CGI, each checked in code against the retrieved passage.
 5. **Route**: auto-approve or send to human review, with the reasons, and log every decision.
 
-- **Demo**: _link to be added_ (private, behind an access code; see `docs/deploy.md`)
+- **Demo**: https://invoice-agent-2wn1.onrender.com/ (private: ask the author for the access code; the free service sleeps, so the first visit takes about a minute; see `docs/deploy.md`)
 - **Video (2 min)**: _link to be added_
 
 ## Architecture
@@ -61,9 +61,9 @@ cd invoice-agent
 docker compose up --build
 ```
 
-Then open http://localhost:8501 and click a sample invoice. The seven samples (Factur-X, text PDF, scan, wrong VAT number, prompt injection, reverse charge, taxi) replay recorded model answers, so they work without a Gemini key. On the developer's machine the first build and start took 4.5 minutes (2026-12-06, from a fresh clone).
+Then open http://localhost:8501 and click a sample invoice. The eight samples (Factur-X, text PDF, scan, wrong VAT number, prompt injection, two reverse-charge invoices, one with a cited BOFiP source, taxi) replay recorded model answers, so they work without a Gemini key. The **Tax questions** page answers VAT questions from the indexed BOFiP and Légifrance passages, with each quote checked in code; its six sample questions (one the sources do not cover) are also recorded. On the developer's machine the first build and start took 4.5 minutes (2026-12-06, from a fresh clone).
 
-To process your own files, put a key in `.env` (`cp .env.example .env`, then set `GEMINI_API_KEY`; the free tier is enough) and restart. Without a key, any invoice that is not a sample goes to review with `extraction_failed` or `no_valid_entry`.
+To process your own files, put a key in `.env` (`cp .env.example .env`, then set `GEMINI_API_KEY`; the free tier is enough) and restart. Without a key, any invoice that is not a sample goes to review with `extraction_failed` or `no_valid_entry`, and a question that is not a sample gets a "no model access" message.
 
 - UI: http://localhost:8501
 - API docs: http://localhost:8000/docs
@@ -121,6 +121,8 @@ What this means:
 | Abstains when the sources do not cover it (4 questions) | 100% | 100% |
 
 Answer correctness is judged by the same model, a known bias, spot-checked by hand.
+
+The demo's **Tax questions** page runs the same retrieval and answer code (`app/rag/answer.py`, `POST /tax/questions`).
 
 ## Three real failure cases
 

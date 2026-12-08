@@ -1,4 +1,5 @@
-"""Streamlit UI: try a sample or upload an invoice, then review what the agent proposed.
+"""Streamlit UI: try a sample or upload an invoice, review what the agent proposed, or ask
+a VAT question answered from the indexed sources.
 
 The UI only talks to the API. The access code typed by the visitor is sent to the API
 as X-Access-Token; the UI itself holds no secret.
@@ -6,6 +7,7 @@ as X-Access-Token; the UI itself holds no secret.
 
 import json
 import os
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -334,6 +336,75 @@ def show_detail() -> None:
         review_form(detail, accounts)
 
 
+@st.cache_data(ttl=3600)
+def sample_questions(token: str) -> list[dict[str, str]]:
+    response = api("GET", "/tax/samples")
+    return response.json() if response.status_code == 200 else []
+
+
+def ask(question: str, as_of: date) -> None:
+    with st.spinner("Searching the sources and checking the quotes..."):
+        response = api(
+            "POST", "/tax/questions", json={"question": question, "as_of": as_of.isoformat()}
+        )
+    if response.status_code == 200:
+        st.session_state.tax_answer = response.json()
+    else:
+        st.session_state.pop("tax_answer", None)
+        show_error(response)
+
+
+def show_answer(result: dict[str, Any]) -> None:
+    st.markdown(f"#### {result['question']}")
+    st.caption(f"Texts in force on {result['as_of']}")
+    if result["supported"]:
+        st.success(result["answer"])
+    else:
+        st.warning(result["answer"])
+        st.caption("The model found no support in the retrieved passages and gives no answer.")
+    show_citations(result["citations"])
+    if result["rejected_citations"]:
+        st.caption(
+            f"{result['rejected_citations']} quote(s) refused by the code check "
+            "(not found word for word in the cited passage)."
+        )
+    with st.expander(f"Retrieved passages ({len(result['passages'])})"):
+        for p in result["passages"]:
+            st.markdown(
+                f"- [{p['chunk_id']}]({p['url']}) — {p['source']}, {p['title']} "
+                f"(version du {p['publication_date']})"
+            )
+    origin = "recorded answer, no API call" if result["recorded"] else "live call"
+    st.caption(f"Model `{result['model']}`, prompt `{result['prompt_version']}` ({origin}).")
+
+
+def tax_page() -> None:
+    st.title("⚖️ Tax questions")
+    st.write(
+        "Ask a VAT question. The answer comes only from the five passages retrieved from "
+        "**BOFiP-Impôts** and **Légifrance** (CGI, CIBS, Code de commerce) in force on the "
+        "chosen date, and every quote is checked in code against the passage it cites. "
+        "When the sources do not cover the question, it says so."
+    )
+    st.caption("Demo, not tax advice. Answers are in French, like the sources.")
+    st.subheader("Sample questions")
+    st.caption("Answers recorded during the evaluation: no API call.")
+    for q in sample_questions(st.session_state.get("token", "")):
+        col1, col2 = st.columns([4, 1])
+        col1.markdown(f"**{q['question']}**  \n{q['note']}")
+        if col2.button("Ask", key=f"q-{q['id']}"):
+            ask(q["question"], date.fromisoformat(q["as_of"]))
+    st.subheader("Or ask your own")
+    with st.form("question"):
+        question = st.text_area("Question (French works best)", max_chars=500)
+        as_of = st.date_input("Texts in force on", value=date.today())
+        if st.form_submit_button("Ask") and question.strip():
+            ask(question, as_of)
+    if "tax_answer" in st.session_state:
+        st.divider()
+        show_answer(st.session_state.tax_answer)
+
+
 def about_page() -> None:
     st.title("📘 About")
     st.markdown(
@@ -355,13 +426,15 @@ the Plan comptable général, and sends doubtful cases to a person. Every decisi
 """
     )
     health = httpx.get(f"{API_URL}/health", timeout=5).json()
-    st.caption(f"API: {health['status']} | database: {health['database']}")
+    commit = f" | commit: {health['commit']}" if health.get("commit") else ""
+    st.caption(f"API: {health['status']} | database: {health['database']}{commit}")
 
 
 try_page_obj = st.Page(try_page, title="Try it", icon="🧾", default=True)
 list_page_obj = st.Page(list_page, title="Invoices", icon="📋")
 detail_page = st.Page(show_detail, title="Invoice detail", icon="🔎", url_path="detail")
+tax_page_obj = st.Page(tax_page, title="Tax questions", icon="⚖️", url_path="tax")
 about_page_obj = st.Page(about_page, title="About", icon="📘")
 
 if access_gate():
-    st.navigation([try_page_obj, list_page_obj, detail_page, about_page_obj]).run()
+    st.navigation([try_page_obj, list_page_obj, detail_page, tax_page_obj, about_page_obj]).run()
