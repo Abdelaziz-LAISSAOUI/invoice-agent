@@ -173,6 +173,8 @@ class GeminiClient:
         self._cache_dir = Path(cache_dir) if cache_dir else None
         self._readonly_dirs = [Path(d) for d in readonly_cache_dirs if d]
         self._replay_only = replay_only
+        # Recordings read so far, so a recorder can keep exactly what a run used.
+        self.used_recordings: set[Path] = set()
         self._client: genai.Client | None = None
         if not replay_only:
             if not api_key:
@@ -284,6 +286,7 @@ class GeminiClient:
         started = time.perf_counter()
         cached = False
         if recorded is not None:
+            self.used_recordings.add(recorded)
             response = types.GenerateContentResponse.model_validate_json(recorded.read_text())
             cached = True
         elif self._replay_only or self._client is None:

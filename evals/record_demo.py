@@ -1,18 +1,21 @@
 """Record the model's answers for the demo samples, so clicking one costs no API quota.
 
-    uv run python -m evals.record_demo           # live calls for the 7 samples only
+    uv run python -m evals.record_demo           # record what is missing (live calls)
     uv run python -m evals.record_demo --check   # replay only: fails on any missing answer
 
-The samples (data/synthetic/demo_samples.json) are processed in order against a fresh
-database seeded with the demo supplier history and with the tax-source index loaded,
-which is the state of a newly deployed app. It must be PostgreSQL (the index needs
+The sample invoices (data/synthetic/demo_samples.json) are processed in order against a
+fresh database seeded with the demo supplier history and with the tax-source index
+loaded, which is the state of a newly deployed app; then the sample tax questions
+(data/rag/demo_questions.json) are asked. It must be PostgreSQL (the index needs
 pgvector): set TEST_DATABASE_URL, whose invoice tables are emptied first. Answers go to
 data/demo_cache and query vectors to data/rag/query_embeddings.jsonl; the app reads both
 but never writes them.
 
-Recording is all or nothing: answers are written to a temporary folder and replace the
-old ones only if every model call succeeded, so a quota error never leaves a partial
-cache behind.
+A recording run first reuses answers already recorded, in data/demo_cache or by the
+evaluation (evals/recordings), and calls the API only for the rest. It is all or nothing:
+the answers the run used replace data/demo_cache only if every model call succeeded, so a
+quota error never leaves a partial cache behind, and answers no sample uses any more are
+dropped.
 """
 
 import argparse
@@ -36,6 +39,7 @@ from app.core import tracing
 from app.core.config import Settings, get_settings
 from app.core.llm import GeminiClient, LLMClient, LLMError, LLMResult, Part, SchemaError, ToolSpec
 from app.rag import snapshot
+from app.rag.answer import ask
 from app.rag.embed import Embedder, GeminiEmbedder
 from app.rag.store import load_index
 from app.review.models import Base
@@ -46,6 +50,8 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data" / "synthetic"
 DEMO_CACHE = ROOT / "data" / "demo_cache"
 QUERY_VECTORS = ROOT / "data" / "rag" / "query_embeddings.jsonl"
+DEMO_QUESTIONS = ROOT / "data" / "rag" / "demo_questions.json"
+EVAL_RECORDINGS = [ROOT / "evals" / "recordings" / name for name in ("pipeline", "rag")]
 
 
 class FailureLog:
@@ -129,7 +135,22 @@ def process_samples(
     return results
 
 
-def make_client(cache_dir: Path, replay: bool) -> GeminiClient:
+def demo_questions() -> list[dict[str, str]]:
+    listed: list[dict[str, str]] = json.loads(DEMO_QUESTIONS.read_text(encoding="utf-8"))
+    return listed
+
+
+def process_questions(llm: LLMClient, embedder: Embedder, engine: Engine) -> list[tuple[str, str]]:
+    """Ask every sample question as the API does; return (id, "supported" or not) pairs."""
+    results = []
+    with engine.connect() as conn:
+        for q in demo_questions():
+            _, answer = ask(conn, llm, embedder, q["question"], date.fromisoformat(q["as_of"]))
+            results.append((q["id"], "supported" if answer.supported else "not supported"))
+    return results
+
+
+def make_client(cache_dir: Path, replay: bool, readonly: Sequence[Path] = ()) -> GeminiClient:
     env = get_settings()
     key = env.gemini_api_key.get_secret_value() if env.gemini_api_key else None
     return GeminiClient(
@@ -140,6 +161,7 @@ def make_client(cache_dir: Path, replay: bool) -> GeminiClient:
         retry_attempts=5,
         retry_max_delay_seconds=60,
         cache_dir=cache_dir,
+        readonly_cache_dirs=list(readonly),
         replay_only=replay,
     )
 
@@ -170,12 +192,20 @@ def main() -> int:
 
     if args.check:
         llm = FailureLog(make_client(DEMO_CACHE, replay=True))
-        results = process_samples(llm, make_embedder(replay=True), engine)
+        embedder = make_embedder(replay=True)
+        results = process_samples(llm, embedder, engine)
+        results += process_questions(llm, embedder, engine)
     else:
         tmp = Path(tempfile.mkdtemp(prefix="demo_cache_"))
-        llm = FailureLog(make_client(tmp, replay=False))
-        results = process_samples(llm, make_embedder(replay=False), engine, pause=args.pause)
+        client = make_client(tmp, replay=False, readonly=[DEMO_CACHE, *EVAL_RECORDINGS])
+        llm = FailureLog(client)
+        embedder = make_embedder(replay=False)
+        results = process_samples(llm, embedder, engine, pause=args.pause)
+        results += process_questions(llm, embedder, engine)
         if not llm.failures:
+            # Keep exactly what this run used: reused recordings plus new answers.
+            for used in client.used_recordings - set(tmp.glob("*.json")):
+                shutil.copy(used, tmp / used.name)
             for old in DEMO_CACHE.glob("*.json"):
                 old.unlink()
             for new in tmp.glob("*.json"):

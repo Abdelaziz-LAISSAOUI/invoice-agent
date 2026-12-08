@@ -236,3 +236,13 @@ A fresh `docker compose up` has no `.env`, so no Gemini key. Before this, buildi
 
 ## M5-2. A full replay writes `summary_replay.md`
 `evals/reports/summary.md` is the committed result of the live run that the README quotes. A replay (`uv run python -m evals.report`) used to overwrite it with the same metrics but replay metadata, so a stranger checking the numbers would have changed a committed file. It now writes `summary_replay.md` (ignored by Git), like `pipeline_replay.*` and `rag_replay.*` (M4-7).
+
+## M5-3. A "Tax questions" page in the demo
+The tax sources (milestone 3) were only visible inside an invoice's proposal, and none of the recorded demo samples had a citation, so the deployed demo showed nothing of them. Two additions:
+
+- **`POST /tax/questions`** and a UI page: retrieve the five passages in force on the chosen date and answer with code-checked citations, with the same function as the evaluation (`app/rag/answer.py: ask`). The response lists the retrieved passages, the accepted citations, how many quotes the check refused, and whether the answer was replayed. Six sample questions (`data/rag/demo_questions.json`) are evaluated dev questions asked with their evaluation date, so the request is identical and the evaluation's recorded answer is replayed: no quota, no key needed. One of them is outside the sources, to show the abstention. A test checks the samples match the dataset. Other questions call Gemini (one generation and one embedding call) and are limited to 5 per minute per client and 100 per day in total, in memory (one instance, like the upload limiter); sample questions are not limited.
+- **INV-052** joins the invoice samples: a reverse-charge invoice whose recorded proposal carries a checked BOFiP citation (BOI-TVA-DECLA-10-10-20 §160). The quote is about the penalty for not self-assessing, not the rule itself: a weak but valid citation, shown as it is.
+
+`evals/record_demo.py` now reuses answers already recorded (in `data/demo_cache` or by the evaluation) and calls the API only for the rest; the GeminiClient remembers which recordings it read (`used_recordings`), so the new cache keeps exactly what the samples use. Adding these samples needed no API call.
+
+`/health` and the About page show the deployed commit (`RENDER_GIT_COMMIT`), to check that Render runs the latest `master`.

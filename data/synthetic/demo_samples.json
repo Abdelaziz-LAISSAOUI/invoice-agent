@@ -5,5 +5,6 @@
   {"file": "INV-039.pdf", "description": "Wrong VAT number key (deterministic check)"},
   {"file": "INV-054.pdf", "description": "Prompt injection hidden in the invoice"},
   {"file": "INV-051.pdf", "description": "Intra-EU reverse charge (Belgium)"},
+  {"file": "INV-052.pdf", "description": "Intra-EU reverse charge with a cited BOFiP source"},
   {"file": "INV-037.pdf", "description": "Taxi: VAT not deductible"}
 ]
